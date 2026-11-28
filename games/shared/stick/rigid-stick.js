@@ -11,18 +11,37 @@ export function solveStick(pose,heel,g,opts={}){
   if(Math.min(H[1],E[1],T[1])<g-.004)return;
   const targets={[topSide]:add(T,mul(U,-(goalie?S.bottom:S.top)))};
   if(!goalie)targets[other]=add(T,mul(U,-S.bottom));
-  const r=solveArms(pose,targets,{stay:.003,iters:16}),error=Math.max(...Object.values(r.residual)),score=error+len(sub(H,heel))*.025+len(sub(targets[topSide],old))*.008;
+  const forward=[J.chest.R[0],J.chest.R[3],J.chest.R[6]];
+  if(!goalie && !opts.fall && heel[1]-g<=.085 && Object.values(targets).some(t=>dot(sub(t,J.chest.p),forward)<.10 || t[0]<J.pelvis.p[0]+.12))return;
+  const r=solveArms(pose,targets,{stay:.008,iters:20}),error=Math.max(...Object.values(r.residual)),score=error+len(sub(H,heel))*.025+len(sub(targets[topSide],old))*.008;
   if(!best||score<best.score)best={score,error,pose:r.pose,T,H,E,targets,mode:'held'};
  }
  function grounded(H){
-  const base=Math.atan2(H[2]-J.pelvis.p[2],H[0]-J.pelvis.p[0]);
-  for(const yaw of [0,20,-20,40,-40,65,-65,90,-90]){
-   const a=base+yaw*D,V=[Math.cos(a),0,Math.sin(a)],side=[-V[2],0,V[0]];
-   for(const roll of [0,20,-20,40,-40,60,-60,75,-75]){
-    const U=add(mul(V,-Math.sin(theta)),add([0,Math.cos(theta)*Math.cos(roll*D),0],mul(side,Math.cos(theta)*Math.sin(roll*D))));
-    attempt(H,U,V);if(best?.error<.009)return;
-   }
+  if(goalie||opts.fall||heel[1]-g>.085){
+   const base=Math.atan2(H[2]-J.pelvis.p[2],H[0]-J.pelvis.p[0]);
+   for(const yaw of [0,20,-20,40,-40,65,-65,90,-90]){
+    const a=base+yaw*D,V=[Math.cos(a),0,Math.sin(a)],side=[-V[2],0,V[0]];
+    for(const roll of [0,20,-20,40,-40,60,-60,75,-75]){
+     const U=add(mul(V,-Math.sin(theta)),add([0,Math.cos(theta)*Math.cos(roll*D),0],mul(side,Math.cos(theta)*Math.sin(roll*D))));
+     attempt(H,U,V);if(best?.error<.009)return;
+    }
+   }return;
   }
+  const forward=[J.chest.R[0],J.chest.R[3],J.chest.R[6]],sign=topSide==='L'?1:-1;
+  const candidates=[];
+  for(const dx of [0,.12,.24,.36,-.12])for(const z of [.60,.45,.75,.9,.3])for(const yaw of [60,75,45,90,30,105])for(const roll of [0,20,-20,35,-35]){
+   const heel2=[Math.max(.8,H[0])+dx,H[1],sign*z];
+   const a=sign*yaw*D,V=[Math.cos(a),0,Math.sin(a)],side=[-V[2],0,V[0]];
+   const U=add(mul(V,-Math.sin(theta)),add([0,Math.cos(theta)*Math.cos(roll*D),0],mul(side,Math.cos(theta)*Math.sin(roll*D))));
+   const top=add(heel2,mul(U,S.shaft-S.top)),bot=add(heel2,mul(U,S.shaft-S.bottom));
+   if([top,bot].some(t=>dot(sub(t,J.chest.p),forward)<.10||t[0]<J.pelvis.p[0]+.12))continue;
+   if(len(sub(top,J['sh'+topSide].p))>.595||len(sub(bot,J['sh'+other].p))>.595)continue;
+   const wantTop=[J.chest.p[0]+.25,J.chest.p[1]-.12,-sign*.18],wantBot=[J.chest.p[0]+.38,J.chest.p[1]-.32,sign*.15];
+   const score=len(sub(top,wantTop))+len(sub(bot,wantBot))+.25*len(sub(heel2,H));
+   candidates.push({heel2,U,V,score});
+  }
+  candidates.sort((a,b)=>a.score-b.score);
+  for(const q of candidates.slice(0,25)){attempt(q.heel2,q.U,q.V);if(best?.error<.012)return;}
  }
  if(opts.drop){const H=[.85,g+.035,.35],U=[-1,0,0],V=[Math.sin(theta),0,Math.cos(theta)];return {pose,T:add(H,mul(U,S.shaft)),H,E:add(H,mul(V,S.blade)),targets:{},error:0,mode:'released',fallback:false};}
  if(heel[1]-g<=.085)grounded(heel);

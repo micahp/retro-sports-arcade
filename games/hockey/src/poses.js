@@ -44,7 +44,7 @@ function withStick(pose,s){
  const J=fk(pose),g=groundY(J);
  const h=s.blade==='drop'?.035:s.blade[1]==='ice'?.035:s.blade[1];
  const heel=s.blade==='drop'?[.85,g+.035,.35]:[s.blade[0],g+h,s.blade[2]];
- const r=solveStick(pose,heel,g,{goalie:s.goalie,drop:s.blade==='drop',handed:s.handed});
+ const r=solveStick(pose,heel,g,{goalie:s.goalie,drop:s.blade==='drop',handed:s.handed,fall:s.fall});
  return {...r.pose,_ground:g,_stick:{T:r.T,H:r.H,E:r.E,targets:r.targets,error:r.error,fallback:r.fallback,mode:r.mode,g}};
 }
 // ---------------------------------------------------------------- poses

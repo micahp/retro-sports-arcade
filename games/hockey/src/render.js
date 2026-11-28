@@ -84,10 +84,10 @@ export class Renderer {
     this.shadows.frustumCulled = false; this.scene.add(this.shadows);
     const ring = (col) => { const g = new THREE.RingGeometry(0.5, 0.62, 28); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false })); m.renderOrder = 2; this.scene.add(m); return m; };
     this.userRing = ring(0xf2d24b); this.targetRing = ring(0x7fd1ff);
-    // puck: drawn at 2x for readability, with a ground shadow and a speed streak
-    this.puck = new THREE.Mesh(new THREE.CylinderGeometry(0.0762, 0.0762, 0.0254, 16), new THREE.MeshLambertMaterial({ color: 0x0b0d10 }));
-    this.puck.scale.set(2.1, 2.4, 2.1); this.scene.add(this.puck);
-    const ps = new THREE.CircleGeometry(0.17, 14); ps.rotateX(-Math.PI / 2);
+    // Puck uses real dimensions by default. No compounded enlargement.
+    this.puck = new THREE.Mesh(new THREE.CylinderGeometry(0.0381, 0.0381, 0.0254, 24), new THREE.MeshLambertMaterial({ color: 0x0b0d10 }));
+    this.puck.scale.set(1, 1, 1); this.scene.add(this.puck);
+    const ps = new THREE.CircleGeometry(0.045, 16); ps.rotateX(-Math.PI / 2);
     this.puckShadow = new THREE.Mesh(ps, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false })); this.scene.add(this.puckShadow);
     this.streakN = 8; this.streakGeo = new THREE.BufferGeometry(); this.streakGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.streakN * 3), 3));
     this.streak = new THREE.Line(this.streakGeo, new THREE.LineBasicMaterial({ color: 0x0b0d10, transparent: true, opacity: 0.45 })); this.streak.frustumCulled = false; this.scene.add(this.streak);
@@ -159,12 +159,12 @@ export class Renderer {
     const u = S.user && !S.auto ? S.user : null;
     this.userRing.visible = !!u; if (u) this.userRing.position.set(u.x, 0.015, u.z);
     const tgt = pk.pass && pk.pass.to; this.targetRing.visible = !!tgt; if (tgt) this.targetRing.position.set(tgt.x, 0.016, tgt.z);
-    this.puck.position.set(pk.x, 0.03 + pk.y, pk.z); this.puckShadow.position.set(pk.x, 0.012, pk.z);
+    this.puck.position.set(pk.x, 0.0127 + pk.y, pk.z); this.puckShadow.position.set(pk.x, 0.012, pk.z);
     this.puckShadow.scale.setScalar(1 + pk.y * 0.6); this.puckShadow.material.opacity = 0.3 / (1 + pk.y);
     // speed streak from the puck's real recent positions
-    this.hist.push([pk.x, 0.03 + pk.y, pk.z]); if (this.hist.length > this.streakN) this.hist.shift();
+    this.hist.push([pk.x, 0.0127 + pk.y, pk.z]); if (this.hist.length > this.streakN) this.hist.shift();
     const fast = Math.hypot(pk.vx, pk.vz) > 12 && !pk.owner, sa = this.streakGeo.attributes.position.array;
-    for (let i = 0; i < this.streakN; i++) { const h = this.hist[Math.max(0, this.hist.length - 1 - i)] || [pk.x, 0, pk.z]; sa.set(fast ? h : [pk.x, 0.03, pk.z], i * 3); }
+    for (let i = 0; i < this.streakN; i++) { const h = this.hist[Math.max(0, this.hist.length - 1 - i)] || [pk.x, 0, pk.z]; sa.set(fast ? h : [pk.x, 0.0127, pk.z], i * 3); }
     this.streakGeo.attributes.position.needsUpdate = true;
     // debug overlays
     this.trail.visible = this.marks.visible = !!debug;

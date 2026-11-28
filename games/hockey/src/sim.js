@@ -231,7 +231,8 @@ function releasePass(S, p) {
   const pk = S.puck, q = p.passTo;
   if (!q) return;
   const d = dist(p, q), speed = Math.max(SHOT.pass.min, Math.min(SHOT.pass.max, 8 + d * 0.55));
-  const lp = leadPass(pk, { x: q.x + Math.cos(q.yaw) * 0.9, z: q.z + Math.sin(q.yaw) * 0.9, vx: q.vx, vz: q.vz }, speed) || { vx: (q.x - pk.x) / d * speed, vz: (q.z - pk.z) / d * speed };
+  const target = bladeOf(q), dx = target.x - pk.x, dz = target.z - pk.z, L = Math.hypot(dx, dz) || 1;
+  const lp = leadPass(pk, { x: target.x, z: target.z, vx: q.vx, vz: q.vz }, speed) || { vx: dx / L * speed, vz: dz / L * speed };
   pk.owner = null; pk.vx = lp.vx; pk.vz = lp.vz; pk.vy = 0; pk.lock = 0.1; pk.lastTouch = p; pk.pass = { from: p, to: q, team: p.team }; pk.shot = null; S.touch++; touched(pk, p);
   S.stats[p.team].passes++;
   log(S, 'pass', { team: p.team, from: p.id, to: q.id, speed: +speed.toFixed(1) });

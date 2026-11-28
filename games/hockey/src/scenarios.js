@@ -1,6 +1,6 @@
 // Puck lab: repeatable scenarios with measured pass/fail checks. The node test
 // (tests/puck.test.mjs) and the in-game Puck Lab run exactly these.
-import { createGame, step, addSkater, DT } from './sim.js';
+import { createGame, step, addSkater, DT, bladeOf } from './sim.js';
 import { RINK, PUCK } from './config.js';
 import { leadPass } from './puck.js';
 
@@ -81,17 +81,24 @@ export const SCENARIOS = [
     },
   },
   {
-    id: 'intercept', name: 'Interception', what: 'A defender standing in a pass lane picks it off most of the time.',
+    id: 'intercept', name: 'Interception', what: 'A defender with the blade in the pass lane intercepts; an out-of-lane blade does not.',
     run(seed = 'intercept') {
-      let picks = 0, n = 12, last;
-      for (let k = 0; k < n; k++) {
+      let picks = 0, misses = 0, receptions = 0, n = 12, last;
+      // Same seeds, same pass; the only treatment is defender blade position.
+      for (const onLane of [false, true]) for (let k = 0; k < n; k++) {
         const S = lab(seed + k);
         const a = addSkater(S, 0, 'C', { x: -8, z: 0 }), b = addSkater(S, 0, 'LW', { x: 8, z: 0 }), d = addSkater(S, 1, 'LD', { x: 0.3, z: 0.6, yaw: Math.PI });
-        a.script = () => ({ mx: 0, mz: 0, pass: S.t < 0.05 ? b : null }); b.script = () => ({ mx: 0, mz: 0 }); d.script = () => ({ mx: 0, mz: 0 });
-        Object.assign(S.puck, { owner: a, x: a.x + 0.9, z: 0 }); S.user = null;
-        run(S, 2); if (S.puck.owner === d) picks++; last = S;
+        a.script = () => ({ mx: 0, mz: 0, pass: S.t < 0.05 ? b : null }); b.script = d.script = () => ({ mx: 0, mz: 0 });
+        const A = bladeOf(a), B = bladeOf(b), C = bladeOf(d);
+        const laneZ = A.z + (B.z - A.z) * (C.x - A.x) / (B.x - A.x);
+        // Place the physical blade, not the player's centre, relative to the pass.
+        d.z += laneZ - C.z + (onLane ? 0 : 2.5);
+        Object.assign(S.puck, { owner: a, x: A.x, z: A.z }); S.user = null;
+        run(S, 2);
+        if (onLane) { if (S.puck.owner === d) picks++; last = S; }
+        else { if (S.log.some(e => e.type === 'interception' && e.by === d.id) || S.puck.owner === d) misses++; if (S.log.some(e => e.type === 'reception' && e.by === b.id)) receptions++; }
       }
-      return { S: last, pass: picks >= n * 0.5, detail: `defender picked off ${picks} of ${n}` };
+      return { S: last, pass: picks >= n * 0.5 && misses === 0 && receptions >= n * 0.5, detail: `blade in lane: ${picks}/${n} intercepted; outside lane: ${misses}/${n} intercepted, ${receptions}/${n} received` };
     },
   },
   {

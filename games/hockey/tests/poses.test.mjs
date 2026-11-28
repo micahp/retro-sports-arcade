@@ -38,3 +38,12 @@ for(const name of ['hShoot','hSlap','hPass']){
  if(flat(r.stick,r.g).some((v,j)=>Math.abs(v-reference[j])>1e-9))throw Error(name+' release is not at the neutral contact');
 }
 console.log('PASS '+checked+' locomotion frames: fixed stick across clips; all shot/pass release frames use same contact');
+
+for(const name of ['hShoot','hSlap','hPass','hCheck']){
+ const a=HOCKEY[name];
+ for(const t of [0,a.dur]){
+  const r=poseAt(name,t);
+  if(flat(r.stick,r.g).some((v,j)=>Math.abs(v-reference[j])>1e-9))throw Error(name+' abrupt stick transition at '+t);
+ }
+}
+console.log('PASS authored actions begin and end in locomotion stick geometry');

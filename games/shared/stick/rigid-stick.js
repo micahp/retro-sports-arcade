@@ -79,9 +79,9 @@ export function gripErrors(pose,stick){const J=fk(pose);return Object.fromEntrie
 // Authored equipment tracks [phase, yaw degrees, elevation degrees].
 // IK attaches hands to the track, never selects the stick orientation.
 const TRACKS=Object.freeze({
- wrist:[[0,0,0],[.40,18,3],[.625,0,0],[1,-20,16]],
- slap:[[0,0,0],[.42,38,32],[.65,0,0],[1,-28,26]],
- pass:[[0,0,0],[.38,15,0],[.60,0,0],[1,-12,5]],
+ wrist:[[0,0,0],[.40,18,3],[.625,0,0],[.82,-20,16],[1,0,0]],
+ slap:[[0,0,0],[.42,38,32],[.65,0,0],[.84,-28,26],[1,0,0]],
+ pass:[[0,0,0],[.38,15,0],[.60,0,0],[.80,-12,5],[1,0,0]],
  check:[[0,0,0],[.50,10,10],[1,0,0]],
 });
 function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}

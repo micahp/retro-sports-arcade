@@ -19,3 +19,22 @@ for(const [name,a] of Object.entries(HOCKEY))for(let i=0;i<a.frames;i++){
 }
 if(fb)throw Error('unexpected grounded fallbacks: '+fb);
 console.log('PASS '+n+' frames, max grip '+max.toFixed(4)+' m; fallback '+fb+'; released '+fall);
+
+const locomotion=['hReady','hGlide','hSkate','hBack','hTurnL','hTurnR','hStopL','hStopR','hBrake'];
+const base=poseAt('hReady',0);
+const flat=(s,g)=>[...s.T.map((v,i)=>i===1?v-g:v),...s.H.map((v,i)=>i===1?v-g:v),...s.E.map((v,i)=>i===1?v-g:v)];
+const reference=flat(base.stick,base.g);
+let checked=0;
+for(const name of locomotion){
+ const a=HOCKEY[name];
+ for(let i=0;i<a.frames;i++){
+  const r=poseAt(name,a.dur*(a.loop?i/a.frames:a.frames===1?0:i/(a.frames-1)));
+  if(flat(r.stick,r.g).some((v,j)=>Math.abs(v-reference[j])>1e-9))throw Error(name+' unexpected stick rotation/translation');
+  checked++;
+ }
+}
+for(const name of ['hShoot','hSlap','hPass']){
+ const a=HOCKEY[name],r=poseAt(name,a.dur*a.release);
+ if(flat(r.stick,r.g).some((v,j)=>Math.abs(v-reference[j])>1e-9))throw Error(name+' release is not at the neutral contact');
+}
+console.log('PASS '+checked+' locomotion frames: fixed stick across clips; all shot/pass release frames use same contact');

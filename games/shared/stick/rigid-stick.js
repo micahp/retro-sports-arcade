@@ -75,3 +75,43 @@ export function solveStick(pose,heel,g,opts={}){
 }
 export function stickContact(r){const d=unit(sub(r.E,r.H));let n=unit([d[2],0,-d[0]]);if(n[0]<0)n=mul(n,-1);return add(add(r.H,mul(sub(r.E,r.H),.55)),mul(n,S.puckRadius+S.halfBlade));}
 export function gripErrors(pose,stick){const J=fk(pose);return Object.fromEntries(Object.entries(stick.targets).map(([side,target])=>[side,len(sub(gripPoint(J,side),target))]));}
+
+// Authored equipment tracks [phase, yaw degrees, elevation degrees].
+// IK attaches hands to the track, never selects the stick orientation.
+const TRACKS=Object.freeze({
+ wrist:[[0,0,0],[.40,18,3],[.625,0,0],[1,-20,16]],
+ slap:[[0,0,0],[.42,38,32],[.65,0,0],[1,-28,26]],
+ pass:[[0,0,0],[.38,15,0],[.60,0,0],[1,-12,5]],
+ check:[[0,0,0],[.50,10,10],[1,0,0]],
+});
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+function rotate(v,axis,t){return add(add(mul(v,Math.cos(t)),mul(cross(axis,v),Math.sin(t))),mul(axis,dot(axis,v)*(1-Math.cos(t))));}
+function sampleTrack(name,t){
+ const track=TRACKS[name];if(!track)return [0,0];
+ let i=0;while(i<track.length-2&&t>track[i+1][0])i++;
+ const [a,y,p]=track[i],[b,Y,P]=track[i+1],k=Math.max(0,Math.min(1,(t-a)/(b-a))),u=k*k*(3-2*k);
+ return [y+(Y-y)*u,p+(P-p)*u];
+}
+export function authoredSkaterPose(pose,action,phase){
+ const [yaw]=sampleTrack(action,phase);
+ return {...pose,root:{...pose.root,pitch:24*D,roll:pose.root.roll*.4},
+  spine:[6*D,0,0],chest:[4*D,0,-pose.root.yaw+yaw*.22*D],
+  shL:[35*D,24*D,0],shR:[35*D,24*D,0],elL:70*D,elR:55*D,wrL:[0,0],wrR:[0,0]};
+}
+// Fixed neutral forehand, unchanged between skating clips. All deliberate
+// actions rotate the shaft and blade together about the authored upper grip.
+export function solveAuthoredStick(pose,g,action,phase){
+ const yaw=95*D,roll=30*D,V0=[Math.cos(yaw),0,Math.sin(yaw)],side=[-V0[2],0,V0[0]];
+ const U0=add(mul(V0,-Math.sin(S.lie)),add([0,Math.cos(S.lie)*Math.cos(roll),0],mul(side,Math.cos(S.lie)*Math.sin(roll))));
+ const [heading,elevation]=sampleTrack(action,phase),axis=unit([-U0[2],0,U0[0]]);
+ const transform=v=>rotate(rotate(v,axis,-elevation*D),[0,1,0],-heading*D);
+ const U=transform(U0),V=transform(V0);
+ const baseHeel=[.75,g+.035,.85],anchor=add(baseHeel,mul(U0,S.shaft-S.top));
+ let H=sub(anchor,mul(U,S.shaft-S.top)),E=add(H,mul(V,S.blade));
+ const lift=Math.max(0,g+.035-Math.min(H[1],E[1]));
+ H=add(H,[0,lift,0]);E=add(E,[0,lift,0]);
+ const T=add(H,mul(U,S.shaft)),targets={L:add(T,mul(U,-S.top)),R:add(T,mul(U,-S.bottom))};
+ const r=solveArms(pose,targets,{stay:.008,iters:20}),error=Math.max(...Object.values(r.residual));
+ if(error>.03)throw Error('unreachable authored skater grip: '+error);
+ return {pose:r.pose,T,H,E,targets,error,mode:'held',fallback:false};
+}

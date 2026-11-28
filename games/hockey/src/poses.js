@@ -1,18 +1,9 @@
-// Hockey adapter for Gridiron's sprite-stack body (web/stack/, copied unmodified
-// from gridiron-physics@49c4000). It adds a stick and skate blades to the body
-// and authors hockey actions on Gridiron's skeleton. Nothing in web/stack/ is
-// edited: this file only pushes parts and actions into the exported PARTS and
-// ACTIONS objects before anything bakes.
-//
-// Gridiron's body has no world-space props except its hard-coded football
-// (ballPart). A part's shape only sees its own joint frame, so the stick is
-// solved here in body space for each pose (top hand to blade on the ice) and
-// handed to the part through a module variable. That hook is the main adapter
-// cost and the first thing to generalise if the stack becomes shared tech.
+// Hockey animation adapter: one authored body and equipment track per action.
+// The renderer and puck-contact code sample the same baked frame.
 import { PARTS, PAL, sdRoundBox, sdCone } from '../vendor/stack/body.js';
 import { ACTIONS } from '../vendor/stack/actions.js';
 import { fk, D, sampleKeys } from '../vendor/stack/skeleton.js';
-import { solveStick, stickContact } from '../../shared/stick/rigid-stick.js';
+import { solveStick, stickContact, authoredSkaterPose, solveAuthoredStick } from '../../shared/stick/rigid-stick.js';
 
 const deg = (a) => a.map((x) => (typeof x === 'number' ? x * D : x));
 const at = (J, n, c) => { const o = J[n].R, p = J[n].p; return [p[0] + o[0] * c[0] + o[1] * c[1] + o[2] * c[2], p[1] + o[3] * c[0] + o[4] * c[1] + o[5] * c[2], p[2] + o[6] * c[0] + o[7] * c[1] + o[8] * c[2]]; };
@@ -41,6 +32,11 @@ for (const an of ['anR', 'anL']) {
 
 /** Attach the stick for one pose and return the pose (called inside each action fn). */
 function withStick(pose,s){
+ if(!s.goalie&&!s.fall&&s.blade!=='drop'){
+  const v=authoredSkaterPose(pose,s.motion,s.phase||0),g=groundY(fk(v));
+  const r=solveAuthoredStick(v,g,s.motion,s.phase||0);
+  return {...r.pose,_ground:g,_stick:{T:r.T,H:r.H,E:r.E,targets:r.targets,error:r.error,fallback:r.fallback,mode:r.mode,g}};
+ }
  const J=fk(pose),g=groundY(J);
  const h=s.blade==='drop'?.035:s.blade[1]==='ice'?.035:s.blade[1];
  const heel=s.blade==='drop'?[.85,g+.035,.35]:[s.blade[0],g+h,s.blade[2]];
@@ -86,7 +82,7 @@ const keysWithStick = (list, blades, extra = {}) => (t) => {
   const s = u * u * (3 - 2 * u);
   const y = (v) => (v === 'ice' ? 0.035 : v);
   if(extra.fall && t>=.6)return withStick(pose,{blade:'drop'});
-  return withStick(pose, { ...extra, blade: [a.b[0] + (b.b[0] - a.b[0]) * s, y(a.b[1]) + (y(b.b[1]) - y(a.b[1])) * s, a.b[2] + (b.b[2] - a.b[2]) * s] });
+  return withStick(pose, { ...extra, phase:t, blade: [a.b[0] + (b.b[0] - a.b[0]) * s, y(a.b[1]) + (y(b.b[1]) - y(a.b[1])) * s, a.b[2] + (b.b[2] - a.b[2]) * s] });
 };
 
 const SHOOT = keysWithStick([
@@ -96,13 +92,13 @@ const SHOOT = keysWithStick([
   { t: 1, root: { pitch: 22 * D }, chest: deg([2, 0, -30]), spine: deg([6, 0, -14]), shL: deg([70, 30, 10]), elL: 40 * D, shR: deg([110, 20, 0]), elR: 20 * D, hipR: deg([56, 8, 0]), knR: 76 * D, hipL: deg([36, 18, 0]), knL: 58 * D },
 ], [
   { t: 0, b: [0.85, 'ice', 0.25] }, { t: 0.45, b: [0.35, 0.05, 0.55] }, { t: 0.625, b: [0.85, 'ice', 0.25] }, { t: 1, b: [1.0, 1.05, -0.35] },
-]);
+], {motion:'wrist'});
 const CHECK = keysWithStick([
   { t: 0, ...stance({}) },
   { t: 0.4, root: { pitch: 30 * D }, chest: deg([4, 0, 30]), shR: deg([30, 70, 0]), elR: 100 * D, shL: deg([50, 30, 10]), elL: 80 * D, hipR: deg([58, 18, 0]), knR: 84 * D, hipL: deg([40, 22, 0]), knL: 70 * D },
   { t: 0.6, root: { pitch: 38 * D }, chest: deg([6, 0, -24]), shR: deg([60, 64, 0]), elR: 70 * D, shL: deg([40, 20, 10]), elL: 70 * D, hipR: deg([30, 20, 0]), knR: 50 * D, hipL: deg([66, 14, 0]), knL: 90 * D },
   { t: 1, ...stance({}) },
-], [{ t: 0, b: [0.85, 'ice', 0.25] }, { t: 0.5, b: [0.6, 0.35, 0.6] }, { t: 1, b: [0.85, 'ice', 0.25] }]);
+], [{ t: 0, b: [0.85, 'ice', 0.25] }, { t: 0.5, b: [0.6, 0.35, 0.6] }, { t: 1, b: [0.85, 'ice', 0.25] }], {motion:'check'});
 const BRAKE = keysWithStick([
   { t: 0, ...stance({}) },
   { t: 0.3, root: { pitch: 8 * D, yaw: 62 * D, roll: -14 * D }, chest: deg([10, 0, -40]), neck: deg([-24, 0, -40]), hipR: deg([66, 30, 0]), knR: 96 * D, hipL: deg([60, 26, 0]), knL: 92 * D },
@@ -118,14 +114,14 @@ const SLAP = keysWithStick([
   { t: 1, root: { pitch: 20 * D }, chest: deg([0, 0, -34]), spine: deg([4, 0, -16]), shL: deg([76, 34, 10]), elL: 30 * D, shR: deg([124, 22, 0]), elR: 14 * D, hipR: deg([56, 8, 0]), knR: 74 * D, hipL: deg([34, 18, 0]), knL: 56 * D },
 ], [
   { t: 0, b: [0.85, 'ice', 0.25] }, { t: 0.55, b: [-0.15, 0.65, 0.7] }, { t: 0.65, b: [0.85, 'ice', 0.25] }, { t: 1, b: [1.0, 1.4, -0.5] },
-]);
+], {motion:'slap'});
 // pass: short draw back and a low sweep through the puck
 const PASS = keysWithStick([
   { t: 0, ...stance({}) },
   { t: 0.4, chest: deg([6, 0, 22]), shL: deg([70, 26, 10]), shR: deg([30, 24, 0]) },
   { t: 0.6, chest: deg([6, 0, -10]), shL: deg([58, 20, 10]), shR: deg([50, 10, 0]) },
   { t: 1, ...stance({}), chest: deg([6, 0, -16]) },
-], [{ t: 0, b: [0.85, 'ice', 0.25] }, { t: 0.4, b: [0.2, 'ice', 0.6] }, { t: 0.6, b: [0.85, 'ice', 0.25] }, { t: 1, b: [1.0, 0.12, -0.1] }]);
+], [{ t: 0, b: [0.85, 'ice', 0.25] }, { t: 0.4, b: [0.2, 'ice', 0.6] }, { t: 0.6, b: [0.85, 'ice', 0.25] }, { t: 1, b: [1.0, 0.12, -0.1] }], {motion:'pass'});
 
 // a hockey fall: stumble forward, knees, then flat on the ice with the stick out
 const PRONE = ACTIONS.prone.fn(0);

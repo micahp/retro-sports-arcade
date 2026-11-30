@@ -9,7 +9,7 @@ const isD = (r) => r === 'LD' || r === 'RD';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-export function aiIntent(S, p) {
+export function aiIntent(S, p, bladeOf) {
   if (p.isG) return { mx: 0, mz: 0 };
   const d = attackDir(S, p.team), pk = S.puck, own = pk.owner;
   const toA = (x, z) => ({ ax: x * d, az: z * d }), toW = (ax, az) => ({ x: ax * d, z: az * d });
@@ -28,6 +28,7 @@ export function aiIntent(S, p) {
     const m = Math.hypot(it.mx, it.mz); if (m > 1) { it.mx /= m; it.mz /= m; }
   };
 
+  if (own) p.pursuitYaw = null;
   // ---------------- carrying the puck
   if (own === p) {
     const goal = toW(G, 0), gd = Math.hypot(goal.x - p.x, goal.z - p.z);
@@ -65,7 +66,18 @@ export function aiIntent(S, p) {
   if (!mineHasIt && p === chaser) {
     // aim a little ahead of a moving carrier
     const lead = theyHaveIt ? 0.35 : 0.15, tx = pk.x + pk.vx * lead, tz = pk.z + pk.vz * lead;
-    const a = toA(tx, tz); go(a.ax, a.az, 1);
+    if (!own && bladeOf && S.engine.motion === 'edges') {
+      const b=bladeOf(p),c=Math.cos(p.yaw),s=Math.sin(p.yaw);
+      const f=(b.x-p.x)*c+(b.z-p.z)*s, r=-(b.x-p.x)*s+(b.z-p.z)*c;
+      const dx=tx-p.x,dz=tz-p.z;
+      if(!Number.isFinite(p.pursuitYaw)||Math.hypot(dx,dz)>2.5) p.pursuitYaw=Math.atan2(dz,dx)-Math.atan2(r,f);
+      const h=p.pursuitYaw,ox=f*Math.cos(h)-r*Math.sin(h),oz=f*Math.sin(h)+r*Math.cos(h);
+      const ex=tx-ox-p.x,ez=tz-oz-p.z;
+      let vx=ex*2.8+pk.vx,vz=ez*2.8+pk.vz;
+      const speed=Math.hypot(vx,vz),scale=1/Math.max(SKATE.max,speed);
+      it.mx=vx*scale;it.mz=vz*scale;it.faceYaw=h;
+      if(Math.hypot(ex,ez)<.10&&Math.hypot(pk.vx,pk.vz)<.10)it.brake=true;
+    }else{const a = toA(tx, tz); go(a.ax, a.az, 1);}
     if (theyHaveIt) {
       const e = dist(p, own), closing = ((p.vx - own.vx) * (own.x - p.x) + (p.vz - own.vz) * (own.z - p.z)) / (e || 1);
       if (e < SKATE.checkReach + 0.2 && closing > SKATE.checkMinSpeed && p.cool <= 0 && S.R() < 0.12) it.check = true;

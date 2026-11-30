@@ -14,7 +14,7 @@ export function iceMotion(p, intent, dt, cfg, factors, carrying) {
   const max = cfg.max*factors.top*(carrying?cfg.carryFactor:1)*(backward?.67:1);
   const falling = p.down>0 || p.one?.name==='hFall';
   const shooting = p.one && ['hShoot','hSlap'].includes(p.one.name);
-  const reversing = mag>.15 && speed>1.1 && Math.abs(error)>Math.PI*.63;
+  const reversing = mag>.15 && speed>.05 && Math.abs(error)>Math.PI*.63 && (speed>1.1 || (p.motionState||p.state)==='stop');
   let nextSpeed = speed, travel = oldHeading, state='glide';
   if(falling) { nextSpeed=Math.max(0,speed-5*dt); state='glide'; }
   else if(reversing || p.one?.name==='hBrake' || intent.brake) {
@@ -29,9 +29,9 @@ export function iceMotion(p, intent, dt, cfg, factors, carrying) {
     nextSpeed=approach(speed,target,(target>=speed?cfg.accel*factors.accel*(shooting?.3:1):cfg.brake*.55)*dt);
     state=backward?'backward':speed>1.5&&Math.abs(error)>.28?'turn':speed<1.5?'accelerate':nextSpeed<.12?'ready':'stride';
   }
-  const desiredFace=explicitFacing?intent.faceYaw:mag>.07&&!reversing?heading:p.yaw;
+  const desiredFace=explicitFacing?intent.faceYaw:mag>.07&&!reversing?travel:p.yaw;
   const yaw=p.yaw+clamp(wrap(desiredFace-p.yaw),-cfg.turnRate*factors.turn*dt,cfg.turnRate*factors.turn*dt);
-  const turnSign=Math.abs(error)>.04?Math.sign(error):(p.turnSign||1);
+  const turnSign=reversing&&(p.motionState||p.state)==='stop'?(p.turnSign||1):Math.abs(error)>.04?Math.sign(error):(p.turnSign||1);
   return {vx:Math.cos(travel)*nextSpeed,vz:Math.sin(travel)*nextSpeed,yaw, state,turnSign};
 }
 export function locomotionAction(state, sign) {

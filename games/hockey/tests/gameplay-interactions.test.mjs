@@ -1,0 +1,10 @@
+import {runAudit,summarize} from '../calibration/gameplay-audit.mjs';
+const s=summarize(runAudit()),ok=(v,msg)=>{if(!v)throw Error(msg);console.log('PASS '+msg)};
+for(const a of s.chases.filter(a=>a.motion==='edges'))ok(a.picked===a.n,'loose puck recovery '+a.velocity+' m/s');
+ok(s.pokes[0].attempted===32&&s.pokes[1].attempted===32,'both poke controls reach action gate');
+ok(s.pokes[0].loose>0&&s.pokes[1].loose===0,'contact poke works; facing away cannot steal');
+ok(s.pickups[0].picked===32&&s.pickups[1].picked===0&&s.pickups[2].picked===0,'ground pickup; no remote or elevated pickup');
+const rev=s.moves.find(m=>m.motion==='edges'&&m.kind==='reverse'),turn=s.moves.find(m=>m.motion==='edges'&&m.kind==='turn');
+ok(rev.clipChanges<=3&&rev.stoppedSec!==null&&rev.reverseSec!==null,'reversal stops and changes direction without clip chatter');
+ok(turn.peakFacingTravelErrorDeg<5,'ordinary 90-degree turn facing follows travel');
+console.log('Unresolved metrics (not passing gates):',JSON.stringify({reversalFacingError:rev.peakFacingTravelErrorDeg,carryMismatch:s.carry.maxPositionVelocityDisagreement}));

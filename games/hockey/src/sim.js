@@ -108,6 +108,7 @@ export function stickWorld(p){
  return {T:w(stick.T),H:w(stick.H),E:w(stick.E),C:w(stickContact(stick)),mode:stick.mode,error:stick.error,fallback:stick.fallback,grips:Object.fromEntries(Object.entries(stick.targets).map(([side,v])=>[side,w(v)])),actualGrips:Object.fromEntries(Object.keys(stick.targets).map(side=>[side,w(gripPoint(J,side))]))};
 }
 export function bladeOf(p){return stickWorld(p).C;}
+function bladeGap(s,pk){const dx=s.E.x-s.H.x,dz=s.E.z-s.H.z,t=Math.max(0,Math.min(1,((pk.x-s.H.x)*dx+(pk.z-s.H.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(pk.x-s.H.x-t*dx,pk.z-s.H.z-t*dz);}
 // Rules-only touch record: every path that touches the puck calls this. It feeds src/rules.js only, so the
 // legacy fields (S.touch gates pickup retries, pk.lastTouch credits goals) keep their exact old behaviour.
 function touched(pk, p) { pk.touchN = (pk.touchN || 0) + 1; pk.toucher = p; }
@@ -131,7 +132,7 @@ export function step(S, input = {}) {
     p.cool = Math.max(0, p.cool - dt);
     if (!live && S.phase !== 'faceoff') { p.intent = { mx: 0, mz: 0 }; continue; }
     if (S.phase === 'faceoff' || p.benched) { p.intent = { mx: 0, mz: 0 }; continue; }
-    p.intent = p.script ? p.script(S, p) : p === S.user && !S.auto && (input.active || S.engine.motion === 'edges') ? userIntent(S, p, input) : aiIntent(S, p);
+    p.intent = p.script ? p.script(S, p) : p === S.user && !S.auto && (input.active || S.engine.motion === 'edges') ? userIntent(S, p, input) : aiIntent(S, p, bladeOf);
   }
   if (live) for (const p of S.skaters) actions(S, p);
   for (const p of S.skaters) move(S, p, dt);
@@ -274,12 +275,15 @@ function bestClosing(S, p) {
 }
 function poke(S, p, carrier) {
   const pk = S.puck;
-  const ok = S.R() < 0.55;
-  log(S, 'poke', { by: p.id, on: carrier.id, ok });
+  const s = stickWorld(p), gap = bladeGap(s, pk);
+  const front = (pk.x-p.x)*Math.cos(p.yaw)+(pk.z-p.z)*Math.sin(p.yaw);
+  const contact = gap <= .20 && pk.y <= .12 && front > 0;
+  const ok = contact && S.R() < 0.55;
+  log(S, 'poke', { by: p.id, on: carrier.id, ok, contact, gap: +gap.toFixed(3) });
   p.cool = 0.7;
-  if (!ok) { if (S.penaltiesOn && S.R() < PENALTY.chance.hooking) callPenalty(S, p, 'hooking'); return; }
+  if (!ok) { if (contact && S.penaltiesOn && S.R() < PENALTY.chance.hooking) callPenalty(S, p, 'hooking'); return; }
   const dx = pk.x - p.x, dz = pk.z - p.z, d = Math.hypot(dx, dz) || 1;
-  pk.owner = null; pk.vx = carrier.vx * 0.5 + dx / d * 4 + (S.R() - 0.5) * 3; pk.vz = carrier.vz * 0.5 + dz / d * 4 + (S.R() - 0.5) * 3; pk.lock = 0.2; S.touch++; touched(pk, p);   // the poker touched it
+  pk.owner = null; pk.vx = carrier.vx * 0.5 + dx / d * 4 + (S.R() - 0.5) * 3; pk.vz = carrier.vz * 0.5 + dz / d * 4 + (S.R() - 0.5) * 3; pk.lock = 0.2; pk.lastTouch = p; S.touch++; touched(pk, p);   // the poker touched it
 }
 export function switchUser(S) {
   const pk = S.puck;
@@ -428,8 +432,12 @@ function puckStep(S, dt) {
     const order = S.skaters.slice().sort((a, b) => dist(a, pk) - dist(b, pk));
     for (const p of order) {
       if (p.down > 0 || busy(p) || (p.tried === S.touch && S.t - p.tryT < 0.35) || p.isG || p.benched) continue;
-      const b = bladeOf(p), reach = PUCK.receiveReach + (pk.pass && pk.pass.to === p ? 0.35 : 0);
-      if (Math.hypot(b.x - pk.x, b.z - pk.z) > reach || pk.y > 0.6) continue;
+      const s = stickWorld(p);
+      // Preserve the existing intended-pass assist until pass targeting is improved.
+      const receiving = pk.pass && pk.pass.to === p;
+      const reach = receiving ? PUCK.receiveReach + .35 : .20;
+      const gap = receiving ? Math.hypot(s.C.x-pk.x,s.C.z-pk.z) : bladeGap(s,pk);
+      if (gap > reach || pk.y > .12 || s.mode !== 'held' || s.C.y > .12) continue;
       p.tried = S.touch; p.tryT = S.t;
       const rel = Math.hypot(pk.vx - p.vx, pk.vz - p.vz);
       const intended = pk.pass && pk.pass.to === p;

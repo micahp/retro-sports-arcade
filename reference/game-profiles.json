@@ -1,0 +1,282 @@
+{
+  "version": 1,
+  "source_limitations": "Sega Retro article https://segaretro.org/John_Madden_Football could not be fetched directly (HTTP 403) on 2026-12-01; this profile uses independently inspected and attributed historical sources. It does not claim to reproduce the full Sega Retro media gallery.",
+  "featured": [
+    "madden-1990"
+  ],
+  "profiles": {
+    "madden-1990": {
+      "id": "madden-1990",
+      "sport": "madden",
+      "title": "John Madden Football",
+      "subtitle": "The 1990 Sega Genesis / Mega Drive foundation",
+      "title_year": 1990,
+      "release_year": 1990,
+      "platforms": [
+        "Sega Genesis / Mega Drive"
+      ],
+      "genre": "Sports · American football",
+      "developer": "Park Place Productions",
+      "publisher": "Electronic Arts",
+      "players": "1–2 simultaneous",
+      "regions": "US November 1990 · Europe December 1990",
+      "alternate_title": "John Madden American Football (Europe)",
+      "era": "16-bit",
+      "rendering": "2D sprite-based gameplay",
+      "camera": "Elevated trailing / isometric-style field view",
+      "overview": "A full-team American football game built around strategic playcalling, explicit receiver selection and simple but readable sprite actions. It established a practical interface between football strategy and accessible controller input.",
+      "screenshots": [
+        {
+          "id": "gs-1",
+          "image_url": "https://www.gamespot.com/wp-content/uploads/original/gamespot/images/2008/features/hardware/madden20/2140537-gen91a.jpg",
+          "caption": "Genesis gameplay · capture 1",
+          "platform": "Sega Genesis",
+          "type": "Gameplay",
+          "source_page": "https://www.gamespot.com/articles/then-and-now-madden-football-turns-20/1100-6195748/",
+          "credit": "GameSpot / Then & Now (2009)",
+          "verification": "source-indexed; browser image load not yet verified"
+        },
+        {
+          "id": "gs-2",
+          "image_url": "https://www.gamespot.com/wp-content/uploads/original/gamespot/images/2008/features/hardware/madden20/2140566-gen91b.jpg",
+          "caption": "Genesis gameplay · capture 2",
+          "platform": "Sega Genesis",
+          "type": "Gameplay",
+          "source_page": "https://www.gamespot.com/articles/then-and-now-madden-football-turns-20/1100-6195748/",
+          "credit": "GameSpot / Then & Now (2009)",
+          "verification": "source-indexed; browser image load not yet verified"
+        },
+        {
+          "id": "gs-3",
+          "image_url": "https://www.gamespot.com/wp-content/uploads/original/gamespot/images/2008/features/hardware/madden20/2140579-gen91c.jpg",
+          "caption": "Genesis gameplay · capture 3",
+          "platform": "Sega Genesis",
+          "type": "Gameplay",
+          "source_page": "https://www.gamespot.com/articles/then-and-now-madden-football-turns-20/1100-6195748/",
+          "credit": "GameSpot / Then & Now (2009)",
+          "verification": "source-indexed; browser image load not yet verified"
+        },
+        {
+          "id": "gs-4",
+          "image_url": "https://www.gamespot.com/wp-content/uploads/original/gamespot/images/2008/features/hardware/madden20/2140594-gen91d.jpg",
+          "caption": "Genesis gameplay · capture 4",
+          "platform": "Sega Genesis",
+          "type": "Gameplay",
+          "source_page": "https://www.gamespot.com/articles/then-and-now-madden-football-turns-20/1100-6195748/",
+          "credit": "GameSpot / Then & Now (2009)",
+          "verification": "source-indexed; browser image load not yet verified"
+        },
+        {
+          "id": "gs-5",
+          "image_url": "https://www.gamespot.com/wp-content/uploads/original/gamespot/images/2008/features/hardware/madden20/2140609-gen91e.jpg",
+          "caption": "Genesis gameplay · capture 5",
+          "platform": "Sega Genesis",
+          "type": "Gameplay",
+          "source_page": "https://www.gamespot.com/articles/then-and-now-madden-football-turns-20/1100-6195748/",
+          "credit": "GameSpot / Then & Now (2009)",
+          "verification": "source-indexed; browser image load not yet verified"
+        },
+        {
+          "id": "gs-6",
+          "image_url": "https://www.gamespot.com/wp-content/uploads/original/gamespot/images/2008/features/hardware/madden20/2140617-gen91f.jpg",
+          "caption": "Genesis gameplay · capture 6",
+          "platform": "Sega Genesis",
+          "type": "Gameplay",
+          "source_page": "https://www.gamespot.com/articles/then-and-now-madden-football-turns-20/1100-6195748/",
+          "credit": "GameSpot / Then & Now (2009)",
+          "verification": "source-indexed; browser image load not yet verified"
+        }
+      ],
+      "packaging": [
+        {
+          "image_url": "https://www.covercentury.com/covers/genesis/j/genesis_johnmaddenfootball.jpg",
+          "caption": "Genesis packaging scan · exterior sleeve",
+          "source_page": "https://www.covercentury.com/index.php?f=genesis_johnmaddenfootball.jpg&l=j&p=genesis",
+          "credit": "Cover Century",
+          "type": "Packaging"
+        }
+      ],
+      "sections": [
+        {
+          "title": "Release & identity",
+          "type": "history",
+          "items": [
+            {
+              "label": "Different from the 1988 computer game",
+              "body": "The 1990 Genesis game uses active on-field controls and a behind-the-offense presentation. It is not a direct visual or mechanical port of the earlier computer-oriented release.",
+              "sources": [
+                "https://en.wikipedia.org/wiki/John_Madden_Football_(1990_video_game)",
+                "https://segadoes.com/2017/04/12/john-madden-football/"
+              ]
+            },
+            {
+              "label": "Teams and licensing",
+              "body": "Sixteen regular teams plus one All-Madden team, with differing strengths. This original Genesis title predates the later NFL team-licensing and player-name era.",
+              "sources": [
+                "https://www.mobygames.com/game/11466/john-madden-football/",
+                "https://segadoes.com/2017/04/12/john-madden-football/"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Game modes & rules",
+          "type": "features",
+          "items": [
+            {
+              "label": "Exhibition",
+              "body": "Play a single game against a selected team.",
+              "sources": [
+                "https://segadoes.com/2017/04/12/john-madden-football/"
+              ]
+            },
+            {
+              "label": "Playoffs with passwords",
+              "body": "Advance through a playoff bracket; a short password is used to resume play rather than cartridge battery saves.",
+              "sources": [
+                "https://segadoes.com/2017/04/12/john-madden-football/"
+              ]
+            },
+            {
+              "label": "11-on-11 football",
+              "body": "Full-size on-field lineups were a design requirement associated with the Madden series' beginnings.",
+              "sources": [
+                "https://www.gamespot.com/articles/then-and-now-madden-football-turns-20/1100-6195748/"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Playcalling & AI",
+          "type": "mechanics",
+          "items": [
+            {
+              "label": "Offensive formations",
+              "body": "Pro Form, Near, Far, Shotgun and Goal Line each provide different play selections; play choice depends on roster strengths.",
+              "sources": [
+                "https://segadoes.com/2017/04/12/john-madden-football/"
+              ]
+            },
+            {
+              "label": "Defensive formations",
+              "body": "4–3, 3–4, Nickel and Dime shift the defensive balance among run defense, pass coverage and blitz potential.",
+              "sources": [
+                "https://segadoes.com/2017/04/12/john-madden-football/"
+              ]
+            },
+            {
+              "label": "Team differentiation",
+              "body": "Team personnel strengths affect which plays are practical. The game therefore exposes strategic choice without requiring the player to control every football interaction.",
+              "sources": [
+                "https://www.mobygames.com/game/11466/john-madden-football/",
+                "https://segadoes.com/2017/04/12/john-madden-football/"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Player control & camera",
+          "type": "mechanics",
+          "items": [
+            {
+              "label": "Running actions",
+              "body": "The Genesis controller provides a sprint burst on C and a spin move on B while running.",
+              "sources": [
+                "https://segadoes.com/2017/04/12/john-madden-football/"
+              ]
+            },
+            {
+              "label": "Passing windows",
+              "body": "The quarterback can call up three receiver windows and select a target with A, B or C. The presentation makes passing decisions intelligible despite small sprites.",
+              "sources": [
+                "https://segadoes.com/2017/04/12/john-madden-football/",
+                "https://www.gamespot.com/articles/then-and-now-madden-football-turns-20/1100-6195748/"
+              ]
+            },
+            {
+              "label": "Trailing, elevated view",
+              "body": "The angled field view keeps the line of scrimmage and downfield direction legible. How the camera follows receivers is a measurable gameplay question, not proof of a specific internal camera algorithm.",
+              "sources": [
+                "https://www.gamespot.com/articles/then-and-now-madden-football-turns-20/1100-6195748/"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Animation, weather & presentation",
+          "type": "presentation",
+          "items": [
+            {
+              "label": "Sprite actions",
+              "body": "Running, spinning, leaping, diving, tackling and touchdown celebrations are reported in contemporary gameplay analysis. Transitions and contact ownership need frame-by-frame measurement.",
+              "sources": [
+                "https://segadoes.com/2017/04/12/john-madden-football/"
+              ]
+            },
+            {
+              "label": "Field and weather",
+              "body": "Snow can visibly alter the field presentation; weather is also a candidate for studying player feedback and readability.",
+              "sources": [
+                "https://segadoes.com/2017/04/12/john-madden-football/"
+              ]
+            },
+            {
+              "label": "Statistics and highlights",
+              "body": "Statistics are available at halftime and game end. Playoff interludes show game highlights; full instant replay, continuous player tracking and modern season-management facilities should not be attributed to this game.",
+              "sources": [
+                "https://segadoes.com/2017/04/12/john-madden-football/"
+              ]
+            },
+            {
+              "label": "Sound",
+              "body": "Short speech samples accompany first downs and touchdowns, alongside crowd sounds. Music is concentrated in menus and intermissions.",
+              "sources": [
+                "https://segadoes.com/2017/04/12/john-madden-football/"
+              ]
+            }
+          ]
+        }
+      ],
+      "research": [
+        {
+          "title": "Replicate as a controlled test",
+          "text": "Compare fixed-camera visibility, receiver-selection responsiveness, playcall confirmation and transition into active control using the same snap or kickoff scenario."
+        },
+        {
+          "title": "Do not infer hidden internals",
+          "text": "Screenshots establish appearance, not sprite collision logic, AI policies, physics timestep, clipping behavior or true replay architecture."
+        },
+        {
+          "title": "Treat it as an arcade baseline",
+          "text": "An intentionally accelerated animation may produce a better Madden-like experience than literal real-time human movement. Measure whether it remains readable and under player control."
+        }
+      ],
+      "references": [
+        {
+          "label": "Sega Retro — original reference request (not accessible for full extraction)",
+          "url": "https://segaretro.org/John_Madden_Football"
+        },
+        {
+          "label": "GameSpot — six Genesis screenshots and historical comparison",
+          "url": "https://www.gamespot.com/articles/then-and-now-madden-football-turns-20/1100-6195748/"
+        },
+        {
+          "label": "Sega Does — detailed 1990 gameplay review",
+          "url": "https://segadoes.com/2017/04/12/john-madden-football/"
+        },
+        {
+          "label": "MobyGames — 1990 game entry and 11 Genesis screenshot records",
+          "url": "https://www.mobygames.com/game/11466/john-madden-football/screenshots/genesis/"
+        },
+        {
+          "label": "Hidden Palace — 1990 Genesis prototype identification",
+          "url": "https://hiddenpalace.org/John_Madden_Football_(Nov_7,_1990_prototype)"
+        },
+        {
+          "label": "Cover Century — packaging scan",
+          "url": "https://www.covercentury.com/index.php?f=genesis_johnmaddenfootball.jpg&l=j&p=genesis"
+        }
+      ]
+    }
+  }
+}

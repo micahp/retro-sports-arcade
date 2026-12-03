@@ -28,7 +28,15 @@ body { margin: 0; overflow: hidden; font-family: var(--f-body); font-size: 15px;
 .act { width: 76px; height: 76px; border-radius: 50%; border: 0; font-family: var(--f-display); font-size: 12px; color: var(--night); display: grid; place-items: center; touch-action: none; position: relative; }
 #bA { background: #7fd1ff; margin-bottom: 30px; }
 #bB { background: var(--kick); --charge: 0; }
-#bB::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; background: conic-gradient(var(--bad) calc(var(--charge) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 60%, #000 61%); mask: radial-gradient(circle, transparent 60%, #000 61%); }
+#bB::after, #bC::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; background: conic-gradient(var(--bad) calc(var(--charge) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 60%, #000 61%); mask: radial-gradient(circle, transparent 60%, #000 61%); }
+#bC { width: 60px; height: 60px; font-size: 11px; background: var(--ok); --charge: 1; position: absolute; right: 8px; bottom: 98px; }   /* above SHOOT, clear of the stick */
+#bC::after { background: conic-gradient(var(--ice) calc(var(--charge) * 360deg), transparent 0); }
+#bC.low { opacity: .55; }
+.act > span { display: grid; justify-items: center; gap: 3px; }
+/* key names on the controls, only with a mouse and keyboard (not on a phone) */
+.key { display: none !important; font-family: var(--f-mono); font-size: 11px; font-weight: 500; line-height: 1; padding: 2px 5px; border-radius: 4px; background: color-mix(in srgb, var(--night) 82%, transparent); color: var(--ice); }
+#stick .key { position: absolute; left: 50%; top: -22px; transform: translateX(-50%); white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .key { display: inline-block !important; } }
 button { font-family: var(--f-display); cursor: pointer; }
 .ghost { background: color-mix(in srgb, var(--night) 85%, transparent); color: var(--ice); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font-size: 12px; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--kick); outline-offset: 2px; }
@@ -74,8 +82,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--kick); outl
   </div>
   <div id="banner" hidden></div>
   <div id="dbg" hidden></div>
-  <div id="stick" class="ctl" aria-label="Skate"><div id="knob"></div></div>
-  <div class="ctl acts"><button id="bA" class="act" type="button"><span>PASS</span></button><button id="bB" class="act" type="button"><span>SHOOT</span></button></div>
+  <div id="stick" class="ctl" aria-label="Skate"><div id="knob"></div><b class="key">WASD / arrows</b></div>
+  <div class="ctl acts"><button id="bC" class="act" type="button"><span><b class="lbl">BURST</b><b class="key">L</b></span></button><button id="bA" class="act" type="button"><span><b class="lbl">PASS</b><b class="key">J</b></span></button><button id="bB" class="act" type="button"><span><b class="lbl">SHOOT</b><b class="key">K</b></span></button></div>
   <button id="again" class="ghost" type="button" hidden>Back to menu</button>
 
   <div id="menu" class="sheet">
@@ -89,14 +97,37 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--kick); outl
       <button type="button" data-mode="en">Empty net<small>6 on 5 · your goalie pulled</small></button>
       <button type="button" data-mode="shootout">Shootout<small>best of three</small></button>
       <button type="button" id="openLab">Puck lab<small>nine puck tests, run on this phone, with replays</small></button>
+      <button type="button" id="openPlab">Player lab<small>one skater: every action, any facing, scrub the animation, stick contact points</small></button>
     </div>
     <div class="row"><label>Periods <select id="perSel"><option value="300">5 min</option><option value="600" selected>10 min</option><option value="1200">20 min</option></select></label><label><input type="checkbox" id="penT" checked> Penalties</label><label><input type="checkbox" id="dbgT"> Debug view: puck trail, shots, saves, hits, posts</label></div>
-    <p class="keys">With the puck: PASS, SHOOT (tap for a wrist shot, hold for a slap shot). Without it: SWITCH to the skater nearest the puck, CHECK (skate into him for a hit; slow and close is a poke check). Push the stick hard against your direction to stop. Keyboard: WASD, J, K.</p>
+    <div class="row"><label>Camera <select class="pitchSel"><option value="58">58°</option><option value="72" selected>72°</option><option value="80">80°</option></select></label><label><input type="checkbox" class="ctT"> Stick contact points</label><label>Players <select class="lookScale"><option value="1" selected>1.0×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label><label>Sticks <select class="lookStick"><option value="1" selected>1.0×</option><option value="1.5">1.5×</option><option value="2">2.0×</option></select></label></div>
+    <p class="keys">With the puck: PASS; SHOOT winds up on press and shoots on release (tap for a wrist shot, hold for a harder slap shot). Aim with the stick as you let go: sideways picks the corner, toward the net goes high, back keeps it low. Without the puck: SWITCH to the skater nearest the puck, CHECK (you need speed to knock him down; slow and close is a poke check). BURST: a short speed boost that uses energy (the ring refills). Let go of the stick to stop. Keyboard: WASD or arrows, J pass/switch, K shoot/check, L burst.</p>
   </div>
 
   <div id="lab" class="sheet" hidden>
     <div class="row"><button id="labBack" type="button" class="ghost">Back</button><span id="labNow">Tap Replay to watch a test on the rink</span></div>
     <div id="labList"></div>
+  </div>
+  <div id="plab" class="sheet" hidden>
+    <div class="row"><button id="plabBack" type="button" class="ghost">Back</button><b id="plabNow" style="font-family:var(--f-mono);font-size:12px"></b></div>
+    <div class="row">
+      <label>Action <select id="plAct">
+        <option value="hGlide">Idle (glide)</option><option value="hSkate">Skate</option><option value="carry" selected>Carry the puck</option>
+        <option value="hPass">Pass</option><option value="hShoot">Wrist shot</option><option value="hSlap">Slap shot</option>
+        <option value="hCheck">Check</option><option value="hBrake">Hockey stop</option><option value="hFall">Fall</option>
+        <option value="gStance">Goalie stance</option><option value="gButterfly">Goalie butterfly</option><option value="gGlove">Goalie glove</option><option value="gBlocker">Goalie blocker</option>
+      </select></label>
+      <label><input type="checkbox" id="plPlay" checked> Play</label>
+    </div>
+    <div class="row"><label style="flex:1">Time <input type="range" id="plT" min="0" max="1000" value="0" style="width:100%"></label></div>
+    <div class="row"><button type="button" class="ghost" id="plL">⟲ 45°</button><label style="flex:1">Facing <input type="range" id="plYaw" min="0" max="359" value="0" style="width:100%"></label><button type="button" class="ghost" id="plR">45° ⟳</button></div>
+    <div class="row">
+      <label>Camera <select class="pitchSel"><option value="58">58°</option><option value="72" selected>72°</option><option value="80">80°</option></select></label>
+      <label>Zoom <input type="range" id="plZoom" min="20" max="140" value="45"></label>
+      <label><input type="checkbox" class="ctT" checked> Contact points</label><label><input type="checkbox" id="plPuck" checked> Puck</label>
+      <label><input type="checkbox" id="plTeam"> Red team</label><label>Players <select class="lookScale"><option value="1" selected>1.0×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label><label>Sticks <select class="lookStick"><option value="1" selected>1.0×</option><option value="1.5">1.5×</option><option value="2">2.0×</option></select></label>
+    </div>
+    <p class="keys">Contact points: white = top hand, orange = blade heel, cyan = blade toe, magenta = the physics puck-contact point (its ring is the spot on the ice). The stick is drawn from the same geometry the physics uses.</p>
   </div>
   <div id="load">Loading…</div>
   <div id="err" hidden></div>

@@ -9,17 +9,19 @@
 // solved here in body space for each pose (top hand to blade on the ice) and
 // handed to the part through a module variable. That hook is the main adapter
 // cost and the first thing to generalise if the stack becomes shared tech.
-import { PARTS, PAL, sdRoundBox, sdCone } from '../vendor/stack/body.js';
+// (Since the render branch: the stick is no longer a baked part. It is drawn per frame in world space
+// from stickOf, the same geometry the physics uses; see render.js.)
+import { PARTS, PAL, sdRoundBox, BAKE } from '../vendor/stack/body.js';
 import { ACTIONS } from '../vendor/stack/actions.js';
-import { fk, D, sampleKeys, apply, applyT } from '../vendor/stack/skeleton.js';
+import { fk, D, sampleKeys, apply } from '../vendor/stack/skeleton.js';
+import { solveArmToPoint, gripPoint } from './ik.js';
+// Bake footprint: with the stick drawn separately, only the body bakes. Falls stretch the arms past the
+// vendor default (1.15 m: fall frames 7-9 clipped); 1.3 m clears every frame (tests/poses.test.mjs).
+BAKE.half = 1.3;
 
 const deg = (a) => a.map((x) => (typeof x === 'number' ? x * D : x));
 const at = (J, n, c) => { const o = J[n].R, p = J[n].p; return [p[0] + o[0] * c[0] + o[1] * c[1] + o[2] * c[2], p[1] + o[3] * c[0] + o[4] * c[1] + o[5] * c[2], p[2] + o[6] * c[0] + o[7] * c[1] + o[8] * c[2]]; };
 const SOLE = -0.125, BLADE_HALF = 0.15;
-// Furthest the drawn stick may reach from the pelvis in x or z: inside voxelize's +-1.15 m footprint
-// with a margin for the shaft and blade thickness.
-export const REACH_LIMIT = 1.08;
-
 /** Lowest point of the skate blades in FK body space: where the ice is for this pose. */
 export function groundY(J) {
   let y = 1e9;
@@ -27,7 +29,13 @@ export function groundY(J) {
   return y;
 }
 
-// Stick geometry per pose, in body space: top hand T, blade heel B, blade toe E.
+// Stick geometry per pose, in body space: top hand T, blade heel H, blade toe E, ice level g.
+// THIS IS THE PHYSICS STICK: the sim's puck-contact point (bladeOf) is the midpoint of H and E, and
+// the renderer draws exactly this geometry as a separate world-space mesh (render.js), so the drawn
+// blade is where the physics blade is. It is not baked into the player sprite any more (the bake's
+// +-1.15 m footprint cut the blade off). Known issue, left for a separate mechanics change: the blade
+// is bent sideways off the shaft (a real stick is planar, blade continuing the shaft's line); fixing
+// it moves the contact point, so it needs its own paired-seed experiment.
 export function stickOf(J, s) {
   const T = at(J, 'wrL', [0.02, -0.07, 0]);
   const g = groundY(J);
@@ -39,74 +47,20 @@ export function stickOf(J, s) {
   }
   else B = [s.blade[0], g + (s.blade[1] === 'ice' ? 0.03 : s.blade[1]), s.blade[2]];
   // shaft length is fixed: slide the heel along the hand-to-target line
-  const L = 1.5;
-  const heel = (B) => {
-    const d = [B[0] - T[0], B[1] - T[1], B[2] - T[2]], dl = Math.hypot(...d) || 1;
-    return { H: s.blade === 'drop' ? B : [T[0] + d[0] / dl * Math.min(L, dl), T[1] + d[1] / dl * Math.min(L, dl), T[2] + d[2] / dl * Math.min(L, dl)], hx: d[0] / dl, hz: d[2] / dl };
-  };
-  // PHYSICS stick (H0, E0): the original geometry. The sim's puck-contact point (bladeOf) uses it, so
-  // physics and every baseline are unchanged by the visual fixes below; moving contact to the drawn
-  // blade is a separate, tested change.
-  const p0 = heel(B), H0 = p0.H, side = [p0.hz, 0, -p0.hx], sl = Math.hypot(side[0], side[2]) || 1;
-  const E0 = [H0[0] - side[0] / sl * 0.3, H0[1] + 0.01, H0[2] - side[2] / sl * 0.3];
+  const L = 1.5, d = [B[0] - T[0], B[1] - T[1], B[2] - T[2]], dl = Math.hypot(...d) || 1;
+  const H = s.blade === 'drop' ? B : [T[0] + d[0] / dl * Math.min(L, dl), T[1] + d[1] / dl * Math.min(L, dl), T[2] + d[2] / dl * Math.min(L, dl)];
+  const hx = d[0] / dl, hz = d[2] / dl, side = [hz, 0, -hx];
+  const sl = Math.hypot(side[0], side[2]) || 1;
+  const E = [H[0] - side[0] / sl * 0.3, H[1] + 0.01, H[2] - side[2] / sl * 0.3];
   // PLANAR blade (correctness fix, engine.blade = 'planar'): a stick is planar, so the blade continues the
-  // shaft line from the heel, toe away from the player, 0.27 m long. The legacy E0 above points back
-  // toward the player (about -0.29 m along the facing in every action); see tests/blade.test.mjs.
-  const sh = [H0[0] - T[0], H0[2] - T[2]], shl = Math.hypot(sh[0], sh[1]) || 1;
-  const Ep0 = [H0[0] + sh[0] / shl * 0.27, H0[1] + 0.01, H0[2] + sh[1] / shl * 0.27];
-  // DRAWN stick (H, E). Two fixes for "the sticks look backwards":
-  //  1. reach: the original carry target put the blade only ~0.1 m ahead of the top hand, so with the
-  //     58-degree camera the shaft drew straight down the screen and skaters facing up-screen seemed to
-  //     drag it behind them. Skaters carry the blade further out: +0.55 m forward, +0.1 m to the
-  //     forehand side, blended out as the blade lifts (wind-ups unchanged). Goalies keep theirs.
-  //  2. blade direction: a stick is planar, so seen from above the blade continues the shaft's line,
-  //     toe away from the player. The original bent the blade sideways off the shaft.
-  //  The whole drawn stick must stay inside the voxel bake footprint (vendor/stack/body.js voxelize:
-  //  +-1.15 m around the pelvis), or the blade is cut off and the stick never reaches the ice. The
-  //  first try pushed the toe to ~1.7 m and lost the blade; the reach is now shrunk until the toe fits.
-  let toe = 0.27; const LIM = REACH_LIMIT;
-  // k scales the extra reach; toe shortens the drawn blade; f pulls the blade target in toward the hands
-  // (some original targets, e.g. the fall's stick laid out at 1.6 m, never fitted either). In that order.
-  const solve = (k, f) => {
-    let BV = B;
-    if (!s.goalie && s.blade !== 'drop') {
-      const w = Math.max(0, Math.min(1, 1 - (B[1] - g - 0.03) / 0.3)) * k;
-      BV = [B[0] + 0.3 * w, B[1], B[2] + 0.12 * w];
-    }
-    BV = [T[0] + (BV[0] - T[0]) * f, BV[1], T[2] + (BV[2] - T[2]) * f];
-    const pv = heel(BV), H = pv.H, hl = Math.hypot(pv.hx, pv.hz) || 1;
-    return { H, E: [H[0] + pv.hx / hl * toe, H[1] + 0.01, H[2] + pv.hz / hl * toe] };
-  };
-  const over = (st) => Math.max(Math.abs(st.E[0]), Math.abs(st.E[2]), Math.abs(st.H[0]), Math.abs(st.H[2])) > LIM;
-  let k = 1, f = 1, st = solve(k, f);
-  while (over(st) && k > 0) { k = Math.max(0, k - 0.1); st = solve(k, f); }
-  while (over(st) && toe > 0.12) { toe -= 0.03; st = solve(k, f); }
-  while (over(st) && f > 0.6) { f -= 0.05; st = solve(k, f); }
-  if (over(st)) {
-    // last resort (falls, arms stretched to the edge of the footprint): the drawn stick lies on the
-    // ice alongside the player, blade beside the hip
-    const side = T[2] >= 0 ? 1 : -1, BV = [0.15, g + 0.03, 0.8 * side];
-    const pv = heel(BV), hl = Math.hypot(pv.hx, pv.hz) || 1;
-    st = { H: pv.H, E: [pv.H[0] + pv.hx / hl * toe, pv.H[1] + 0.01, pv.H[2] + pv.hz / hl * toe] };
-    if (over(st)) st = { H: [0.15, BV[1], 0.8 * side], E: [0.15 - toe, BV[1] + 0.01, 0.8 * side] };
-  }
-  return { T, H: st.H, E: st.E, H0, E0, Ep0, g };
+  // shaft line from the heel, toe away from the player, 0.27 m long. The legacy E points back toward the
+  // player (about -0.29 m along the facing in every action); see tests/blade.test.mjs.
+  const sh = [H[0] - T[0], H[2] - T[2]], shl = Math.hypot(sh[0], sh[1]) || 1;
+  const Ep0 = [H[0] + sh[0] / shl * 0.27, H[1] + 0.01, H[2] + sh[1] / shl * 0.27];
+  // H0 / E0: the physics names (the drawn stick is the physics stick since the render branch)
+  return { T, H, E, H0: H, E0: E, Ep0, g };
 }
 
-// the current pose's stick, read by the stick part while that pose voxelises
-let CUR = null;
-const local = (J, w) => applyT(J.wrR.R, [w[0] - J.wrR.p[0], w[1] - J.wrR.p[1], w[2] - J.wrR.p[2]]);
-const stickPart = {
-  prio: 3, thin: true, joint: 'wrR', bounds: [[-0.1, -0.1, -0.1], [0.1, 0.1, 0.1]],
-  sdf: (p) => (CUR ? Math.min(sdCone(p, CUR.t, CUR.h, 0.02, 0.018), sdCone(p, CUR.h, CUR.e, 0.026, 0.022)) : 1),
-  mat: (p) => {
-    if (!CUR) return PAL.BELT;
-    const dh = Math.hypot(p[0] - CUR.h[0], p[1] - CUR.h[1], p[2] - CUR.h[2]);
-    const dt = Math.hypot(p[0] - CUR.t[0], p[1] - CUR.t[1], p[2] - CUR.t[2]);
-    return dh < 0.05 || sdCone(p, CUR.h, CUR.e, 0.03, 0.03) < 0 || dt < 0.07 ? PAL.SOLE : PAL.BELT;
-  },
-};
-PARTS.push(stickPart);
 // skate blades under the boots
 for (const an of ['anR', 'anL']) {
   PARTS.push({
@@ -117,16 +71,7 @@ for (const an of ['anR', 'anL']) {
 }
 
 /** Attach the stick for one pose and return the pose (called inside each action fn). */
-function withStick(pose, s) {
-  const J = fk(pose);
-  const st = stickOf(J, s);
-  const t = local(J, st.T), h = local(J, st.H), e = local(J, st.E);
-  CUR = { t, h, e };
-  const mn = [0, 1, 2].map((i) => Math.min(t[i], h[i], e[i]) - 0.06), mx = [0, 1, 2].map((i) => Math.max(t[i], h[i], e[i]) + 0.06);
-  stickPart.bounds = [mn, mx];
-  pose._stick = s;
-  return pose;
-}
+function withStick(pose, s) { pose._stick = s; return pose; }
 
 // ---------------------------------------------------------------- poses
 const UPPER = {
@@ -242,8 +187,119 @@ export const HOCKEY = {
   gGlove: { dur: 0.45, frames: 6, fn: G_GLOVE },
   gBlocker: { dur: 0.45, frames: 6, fn: G_BLOCKER },
 };
-Object.assign(ACTIONS, HOCKEY);
 export const HOCKEY_KEYS = Object.keys(HOCKEY);
+
+// ---------------------------------------------------------------- the drawn stick (visual only)
+// The physics stick above (stickOf) is not a real stick: it hangs from the top hand to a target spot, its
+// length changes with the pose (0.75-1.5 m), the bottom hand is nowhere near it (about 0.55 m off) and the
+// blade sticks out at 90 degrees pointing back at the skater. It stays exactly as it is, because the puck's
+// contact point (sim.bladeOf) comes from it and every test and calibration depends on that point.
+// What is DRAWN is a real stick, built per sprite frame:
+//   - the blade lies flat along the shaft's heading, centred on the physics contact point (so the puck,
+//     which sits at the contact point, is on the drawn blade);
+//   - the shaft is rigid, HELD.shaft from the top hand to the heel;
+//   - both arms are solved (src/ik.js) so the top hand holds the end of the shaft and the bottom hand
+//     holds it HELD.grip further down. The sprite is baked from this held pose, so the hands in the
+//     picture are on the stick.
+// Goalies hold theirs in one hand (no bottom-hand solve); a fall drops the stick (left as authored).
+// margin / stay / handTop / handW chosen by a sweep (top hand 1.00-1.05 m while skating, both hands within 0.02 m)
+export const HELD = { shaft: 1.45, grip: 0.5, blade: 0.27, margin: 0.52, stay: 0.1, handTop: 1.05, handW: 6 };
+
+// Physics contact point (body space, FK y) for a blade mode: the one place sim.bladeOf and the drawn stick
+// agree on. 'legacy' / 'planar': the midpoint of the physics blade, as before. 'reach': legacy moved out
+// to NHL 95's carry distance while the blade is on the ice. NHL 95 (ROM HotList, with-puck frames 331-402)
+// carries the puck about 2.3 m ahead of a player whose collision radius is 8 units = 0.74 m; scaled to our
+// 0.39 m skaters that is about 1.2 m ahead, centred. Legacy carries it 0.70 m ahead, 0.25 m to the side, which
+// also forced the rigid drawn stick upright (top hand at head height). The shift fades out as the blade
+// lifts (0.05 m -> 0.30 m), so wind-ups and follow-throughs keep their arcs. Goalies are not shifted.
+export const REACH = { add: 0.5, center: 0.6, low: 0.05, high: 0.3 };
+export function contactOf(stick, g, mode, goalie = false) {
+  const E = mode === 'planar' ? stick.Ep0 : stick.E0;
+  const m = [(stick.H0[0] + E[0]) / 2, (stick.H0[1] + E[1]) / 2, (stick.H0[2] + E[2]) / 2];
+  if (mode === 'reach' && !goalie) {
+    const w = Math.max(0, Math.min(1, 1 - (m[1] - g - REACH.low) / (REACH.high - REACH.low)));
+    m[0] += REACH.add * w; m[2] *= 1 - REACH.center * w;
+  }
+  return m;
+}
+// the blade mode the sprites and drawn sticks are built for (the playable page's engine.blade)
+export const DRAWN_BLADE = 'reach';
+const v3 = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], k: (a, s) => [a[0] * s, a[1] * s, a[2] * s], len: (a) => Math.hypot(a[0], a[1], a[2]) };
+const unit = (a) => v3.k(a, 1 / (v3.len(a) || 1));
+const heldCache = new Map();
+export const clearHeld = () => heldCache.clear();   // after changing HELD (tuning scripts)
+/** Held pose and drawn stick for action `name` at normalized time u (sprite-frame times). Body space. */
+export function heldAt(name, u) {
+  const key = name + ':' + u;
+  if (heldCache.has(key)) return heldCache.get(key);
+  const a = HOCKEY[name], pose = a.fn(u), J = fk(pose), s = stickOf(J, pose._stick), g = groundY(J);
+  const C = contactOf(s, g, DRAWN_BLADE, !!pose._stick.goalie);   // = sim.bladeOf for a skater in DRAWN_BLADE mode
+  let out;
+  if (pose._stick.blade === 'drop') out = { pose, T: s.T, H: s.H, E: s.E, B: null, C, g, res: 0 };
+  else {
+    const goalie = !!pose._stick.goalie;
+    const L = HELD.shaft * (goalie ? 0.85 : 1), REACH = 0.56;   // arm 0.29 + 0.26 m, grip a little short of full stretch
+    const SL = J.shL.p, SR = J.shR.p;
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const blade = (dir) => { const hd = unit([dir[0], 0, dir[2]]); return { H: v3.sub(C, v3.k(hd, HELD.blade / 2)), E: v3.add(C, v3.k(hd, HELD.blade / 2)) }; };
+    // choose where the top hand goes: on a sphere of radius L around the heel, searched around the authored
+    // hand direction. Cost: the top hand outside the left arm's reach, the bottom grip (0.3-0.8 m down the
+    // shaft, nearest the right shoulder) outside the right arm's reach, and distance from the authored hand.
+    let bl = blade(v3.sub(C, s.T)), best = null;
+    for (let pass = 0; pass < 2; pass++) {
+      const H = bl.H, d0 = unit(v3.sub(s.T, H));
+      const e1 = unit(Math.abs(d0[1]) < 0.9 ? [-d0[2], 0, d0[0]] : [1, 0, 0]), e2 = [d0[1] * e1[2] - d0[2] * e1[1], d0[2] * e1[0] - d0[0] * e1[2], d0[0] * e1[1] - d0[1] * e1[0]];
+      best = null;
+      for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) {
+        const a = i * 5 * D, b = j * 5 * D;
+        const dir = unit(v3.add(v3.add(v3.k(d0, Math.cos(a) * Math.cos(b)), v3.k(e1, Math.sin(a) * Math.cos(b))), v3.k(e2, Math.sin(b))));
+        const X = v3.add(H, v3.k(dir, L)), down = v3.k(dir, -1);
+        const k = goalie ? 0 : Math.max(0.3, Math.min(0.8, dot(v3.sub(SR, X), down)));
+        const Bp = v3.add(X, v3.k(down, k));
+        // aim inside reach (HELD.margin): right at full stretch the arm solve can fold the wrong way.
+        // A top hand above HELD.handTop (waist height) costs extra, so the stick is not held up at the chest.
+        const cost = Math.max(0, v3.len(v3.sub(X, SL)) - HELD.margin) * 10 + (goalie ? 0 : Math.max(0, v3.len(v3.sub(Bp, SR)) - HELD.margin) * 10)
+          + v3.len(v3.sub(X, s.T)) * HELD.stay + (goalie ? 0 : Math.abs(k - HELD.grip) * 0.1)
+          + (goalie ? 0 : Math.max(0, X[1] - g - HELD.handTop) * HELD.handW);
+        if (!best || cost < best.cost) best = { cost, X, dir, k };
+      }
+      bl = blade(v3.k(best.dir, -1));   // re-aim the blade along the chosen shaft, and search once more
+    }
+    const within = (S, X) => { const d = v3.sub(X, S), l = v3.len(d); return l <= REACH ? X : v3.add(S, v3.k(d, REACH / l)); };
+    const rT = solveArmToPoint(pose, 'L', within(SL, best.X));
+    let P = rT.pose, J2 = fk(P);
+    const Tg = gripPoint(J2, 'L');
+    const { H, E } = blade(v3.sub(C, Tg));   // final blade: along the shaft from where the top hand really is
+    const u = unit(v3.sub(Tg, H)), T = v3.add(H, v3.k(u, L));    // the shaft: rigid, heel through the top hand
+    let B = null, res = rT.residual;
+    if (!goalie) {
+      const down = v3.k(u, -1), dT = v3.len(v3.sub(Tg, H));
+      const kMax = Math.min(0.8, dT - 0.05), k0 = Math.max(0.3, Math.min(kMax, dot(v3.sub(J2.shR.p, Tg), down)));
+      // grip candidates along the shaft; keep the solve whose hand ends up closest to the shaft
+      let bestR = null;
+      for (const k of [k0, k0 - 0.1, k0 + 0.1, HELD.grip, 0.4, 0.6]) {
+        if (k < 0.3 || k > kMax) continue;
+        const r = solveArmToPoint(P, 'R', within(J2.shR.p, v3.add(Tg, v3.k(down, k))));
+        const Bq = gripPoint(fk(r.pose), 'R'), w = v3.sub(Bq, Tg), along = dot(w, down);
+        const off = v3.len(v3.sub(w, v3.k(down, along)));
+        if (!bestR || off < bestR.off) bestR = { r, off };
+      }
+      P = bestR.r.pose; J2 = fk(P); B = gripPoint(J2, 'R');
+      res = Math.max(res, bestR.off);
+    }
+    out = { pose: { ...P, _stick: pose._stick }, T, Tg, H, E, B, C, g, res };
+  }
+  heldCache.set(key, out);
+  return out;
+}
+/** Sprite frame index for an action at time t (seconds), exactly as the renderer picks it. */
+export function frameIndex(name, t) {
+  const a = HOCKEY[name];
+  return a.loop ? Math.floor(((t / a.dur) % 1 + 1) % 1 * a.frames) % a.frames : Math.min(a.frames - 1, Math.round(Math.min(1, t / a.dur) * (a.frames - 1)));
+}
+export const frameU = (name, i) => { const a = HOCKEY[name]; return a.loop ? i / a.frames : (a.frames === 1 ? 0 : i / (a.frames - 1)); };
+// the sprites bake from the held pose (the bake samples fn at exactly the frameU times)
+for (const [name, a] of Object.entries(HOCKEY)) ACTIONS[name] = { ...a, fn: (u) => heldAt(name, u).pose };
 
 /** Pose of an action at time t (seconds) or loop phase, with its stick, in FK body space. */
 export function poseAt(name, t) {

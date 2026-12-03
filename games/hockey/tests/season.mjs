@@ -1,9 +1,11 @@
 // Plays N full auto games and prints the numbers that say whether it plays like hockey.
 import { createGame, step } from '../src/sim.js';
+import { PLAY_ENGINE } from '../src/config.js';
 const N = +(process.argv[2] || 6);
+const engine = process.argv[3] === 'play' ? PLAY_ENGINE : undefined;   // 'play': the engine the playable page uses
 const T = { goals: 0, shots: 0, saves: 0, passes: 0, done: 0, ints: 0, hits: 0, checks: 0, deflect: 0, posts: 0, ot: 0, so: 0, games: 0, maxLoose: 0 };
 for (let g = 0; g < N; g++) {
-  const S = createGame('regulation', 'season-' + g, { auto: true });
+  const S = createGame('regulation', 'season-' + g, { auto: true, engine });
   let loose = 0;
   for (let i = 0; i < 60 * 60 * 30 && S.phase !== 'final'; i++) {
     step(S, {});

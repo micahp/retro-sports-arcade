@@ -28,7 +28,15 @@ body { margin: 0; overflow: hidden; font-family: var(--f-body); font-size: 15px;
 .act { width: 76px; height: 76px; border-radius: 50%; border: 0; font-family: var(--f-display); font-size: 12px; color: var(--night); display: grid; place-items: center; touch-action: none; position: relative; }
 #bA { background: #7fd1ff; margin-bottom: 30px; }
 #bB { background: var(--kick); --charge: 0; }
-#bB::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; background: conic-gradient(var(--bad) calc(var(--charge) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 60%, #000 61%); mask: radial-gradient(circle, transparent 60%, #000 61%); }
+#bB::after, #bC::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; background: conic-gradient(var(--bad) calc(var(--charge) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 60%, #000 61%); mask: radial-gradient(circle, transparent 60%, #000 61%); }
+#bC { width: 60px; height: 60px; font-size: 11px; background: var(--ok); --charge: 1; position: absolute; right: 8px; bottom: 98px; }   /* above SHOOT, clear of the stick */
+#bC::after { background: conic-gradient(var(--ice) calc(var(--charge) * 360deg), transparent 0); }
+#bC.low { opacity: .55; }
+.act > span { display: grid; justify-items: center; gap: 3px; }
+/* key names on the controls, only with a mouse and keyboard (not on a phone) */
+.key { display: none !important; font-family: var(--f-mono); font-size: 11px; font-weight: 500; line-height: 1; padding: 2px 5px; border-radius: 4px; background: color-mix(in srgb, var(--night) 82%, transparent); color: var(--ice); }
+#stick .key { position: absolute; left: 50%; top: -22px; transform: translateX(-50%); white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .key { display: inline-block !important; } }
 button { font-family: var(--f-display); cursor: pointer; }
 .ghost { background: color-mix(in srgb, var(--night) 85%, transparent); color: var(--ice); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font-size: 12px; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--kick); outline-offset: 2px; }
@@ -74,8 +82,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--kick); outl
   </div>
   <div id="banner" hidden></div>
   <div id="dbg" hidden></div>
-  <div id="stick" class="ctl" aria-label="Skate"><div id="knob"></div></div>
-  <div class="ctl acts"><button id="bA" class="act" type="button"><span>PASS</span></button><button id="bB" class="act" type="button"><span>SHOOT</span></button></div>
+  <div id="stick" class="ctl" aria-label="Skate"><div id="knob"></div><b class="key">WASD / arrows</b></div>
+  <div class="ctl acts"><button id="bC" class="act" type="button"><span><b class="lbl">BURST</b><b class="key">L</b></span></button><button id="bA" class="act" type="button"><span><b class="lbl">PASS</b><b class="key">J</b></span></button><button id="bB" class="act" type="button"><span><b class="lbl">SHOOT</b><b class="key">K</b></span></button></div>
   <button id="again" class="ghost" type="button" hidden>Back to menu</button>
 
   <div id="menu" class="sheet">
@@ -89,14 +97,37 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--kick); outl
       <button type="button" data-mode="en">Empty net<small>6 on 5 · your goalie pulled</small></button>
       <button type="button" data-mode="shootout">Shootout<small>best of three</small></button>
       <button type="button" id="openLab">Puck lab<small>nine puck tests, run on this phone, with replays</small></button>
+      <button type="button" id="openPlab">Player lab<small>one skater: every action, any facing, scrub the animation, stick contact points</small></button>
     </div>
     <div class="row"><label>Periods <select id="perSel"><option value="300">5 min</option><option value="600" selected>10 min</option><option value="1200">20 min</option></select></label><label><input type="checkbox" id="penT" checked> Penalties</label><label><input type="checkbox" id="dbgT"> Debug view: puck trail, shots, saves, hits, posts</label></div>
-    <p class="keys">With the puck: PASS, SHOOT (tap for a wrist shot, hold for a slap shot). Without it: SWITCH to the skater nearest the puck, CHECK (skate into him for a hit; slow and close is a poke check). Push the stick hard against your direction to stop. Keyboard: WASD, J, K.</p>
+    <div class="row"><label>Camera <select class="pitchSel"><option value="58">58°</option><option value="72" selected>72°</option><option value="80">80°</option></select></label><label><input type="checkbox" class="ctT"> Stick contact points</label><label>Players <select class="lookScale"><option value="1" selected>1.0×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label><label>Sticks <select class="lookStick"><option value="1" selected>1.0×</option><option value="1.5">1.5×</option><option value="2">2.0×</option></select></label></div>
+    <p class="keys">With the puck: PASS; SHOOT winds up on press and shoots on release (tap for a wrist shot, hold for a harder slap shot). Aim with the stick as you let go: sideways picks the corner, toward the net goes high, back keeps it low. Without the puck: SWITCH to the skater nearest the puck, CHECK (you need speed to knock him down; slow and close is a poke check). BURST: a short speed boost that uses energy (the ring refills). Let go of the stick to stop. Keyboard: WASD or arrows, J pass/switch, K shoot/check, L burst.</p>
   </div>
 
   <div id="lab" class="sheet" hidden>
     <div class="row"><button id="labBack" type="button" class="ghost">Back</button><span id="labNow">Tap Replay to watch a test on the rink</span></div>
     <div id="labList"></div>
+  </div>
+  <div id="plab" class="sheet" hidden>
+    <div class="row"><button id="plabBack" type="button" class="ghost">Back</button><b id="plabNow" style="font-family:var(--f-mono);font-size:12px"></b></div>
+    <div class="row">
+      <label>Action <select id="plAct">
+        <option value="hGlide">Idle (glide)</option><option value="hSkate">Skate</option><option value="carry" selected>Carry the puck</option>
+        <option value="hPass">Pass</option><option value="hShoot">Wrist shot</option><option value="hSlap">Slap shot</option>
+        <option value="hCheck">Check</option><option value="hBrake">Hockey stop</option><option value="hFall">Fall</option>
+        <option value="gStance">Goalie stance</option><option value="gButterfly">Goalie butterfly</option><option value="gGlove">Goalie glove</option><option value="gBlocker">Goalie blocker</option>
+      </select></label>
+      <label><input type="checkbox" id="plPlay" checked> Play</label>
+    </div>
+    <div class="row"><label style="flex:1">Time <input type="range" id="plT" min="0" max="1000" value="0" style="width:100%"></label></div>
+    <div class="row"><button type="button" class="ghost" id="plL">⟲ 45°</button><label style="flex:1">Facing <input type="range" id="plYaw" min="0" max="359" value="0" style="width:100%"></label><button type="button" class="ghost" id="plR">45° ⟳</button></div>
+    <div class="row">
+      <label>Camera <select class="pitchSel"><option value="58">58°</option><option value="72" selected>72°</option><option value="80">80°</option></select></label>
+      <label>Zoom <input type="range" id="plZoom" min="20" max="140" value="45"></label>
+      <label><input type="checkbox" class="ctT" checked> Contact points</label><label><input type="checkbox" id="plPuck" checked> Puck</label>
+      <label><input type="checkbox" id="plTeam"> Red team</label><label>Players <select class="lookScale"><option value="1" selected>1.0×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label><label>Sticks <select class="lookStick"><option value="1" selected>1.0×</option><option value="1.5">1.5×</option><option value="2">2.0×</option></select></label>
+    </div>
+    <p class="keys">Contact points: white = top hand, orange = blade heel, cyan = blade toe, magenta = the physics puck-contact point (its ring is the spot on the ice). The stick is drawn from the same geometry the physics uses.</p>
   </div>
   <div id="load">Loading…</div>
   <div id="err" hidden></div>
@@ -53557,11 +53588,14 @@ function ballPart(J, where) {
  * The footprint is G x G cells centred on the pelvis; layer 0 sits on the ground
  * (lowest voxel touches y = 0 unless the pose lifts off with root.lift).
  */
+// Bake footprint half-width (m) around the pelvis. Rink '95 change to the vendored Gridiron body (the only one):
+// was a hard-coded 1.15; a setting so a game can widen it (hockey falls reach further than football poses).
+const BAKE = { half: 1.15 };
 function voxelize(pose, size) {
   const J = fk(pose);
   const lift = J._pose.root.lift || 0;
   const v = size;
-  const half = 1.15;
+  const half = BAKE.half;
   const G = Math.ceil((2 * half) / v);
   const yLo = -0.7, HT = Math.ceil(3.4 / v);
   const N = G * G * HT;
@@ -53667,7 +53701,7 @@ function voxelize(pose, size) {
   return { v, G, i0: bi0, j0: bj0, gx, gz, nl, data };
 }
 
-return { PARTS: parts, MASK_BARS: bars, ballPart, sdRoundBox, sdEllipsoid, sdCone, voxelize, PAL };
+return { PARTS: parts, MASK_BARS: bars, ballPart, sdRoundBox, sdEllipsoid, sdCone, voxelize, PAL, BAKE };
 })();
 __m.footlock = (() => {
 // Foot locking: once the animation puts a foot on the ground, pin it to that
@@ -54164,7 +54198,7 @@ function bakeAll(voxel, only = null) {
 
 const VERT = /* glsl */ `
 uniform sampler2D uMeta;
-uniform float uV, uG, uFrames;
+uniform float uV, uG, uFrames, uScale;   // uScale: Rink '95 visual sprite scale (1 = true size)
 attribute vec4 iA;   // world x, world z, yaw, frame (-1 hides)
 attribute vec4 iB;   // layer height (in voxels), team, skin, number
 varying vec2 vPx;
@@ -54179,9 +54213,9 @@ void main() {
   vec2 c = position.xy + 0.5;
   float gx = m0.z, gz = m0.w;
   float li = m1.y + c.x * gx, lj = m1.z + c.y * gz;
-  float lx = (li - uG * 0.5) * uV, lz = (lj - uG * 0.5) * uV;
+  float lx = (li - uG * 0.5) * uV * uScale, lz = (lj - uG * 0.5) * uV * uScale;
   float cy = cos(iA.z), sy = sin(iA.z);
-  vec3 wp = vec3(iA.x + lx * cy - lz * sy, iB.x * uV, iA.y + lx * sy + lz * cy);
+  vec3 wp = vec3(iA.x + lx * cy - lz * sy, iB.x * uV * uScale, iA.y + lx * sy + lz * cy);
   float col = mod(k, m1.x), row = floor(k / m1.x);
   vTile = ivec4(int(m0.x + col * gx + 0.5), int(m0.y + row * gz + 0.5), int(gx + 0.5), int(gz + 0.5));
   vPx = c * vec2(gx, gz);
@@ -54280,7 +54314,7 @@ class StackRenderer {
       vertexShader: VERT, fragmentShader: FRAG,
       uniforms: {
         uMeta: { value: metaTex }, uAtlas: { value: atlasTex },
-        uV: { value: bake.voxel }, uG: { value: bake.G }, uFrames: { value: bake.frames.length },
+        uV: { value: bake.voxel }, uG: { value: bake.G }, uFrames: { value: bake.frames.length }, uScale: { value: 1 },
         uPal: { value: pal },
         uSun: { value: new THREE.Vector3(0.45, 0.8, 0.35).normalize() },
         uSunCol: { value: new THREE.Color(1.15, 1.08, 0.98) },
@@ -54435,6 +54469,31 @@ const PENALTY = {
 
 const GOALIE = { lateral: 4.5, depthMin: 0.5, depthMax: 1.4, body: 0.3, reach: 0.34, react: 0.22, catchSpeed: 27 };
 
+// engine.feel = 'nhl95': controls and goalie modelled on NHL 95's input code (research/nhl95-reference-study,
+// genesis-src input95.asm / skate95.asm / control95.asm). 'legacy' (the default) leaves all of this unused.
+const FEEL95 = {
+  stopDecel: 9,            // m/s^2 with the stick released: NHL 95 brakes on a neutral pad (dostop); legacy glides at 0.6
+  shot: {
+    tapMax: 0.25,          // SHOOT released before this is a wrist shot; held longer winds up a slap shot
+    full: 0.8,             // hold time for a full-power slap shot (NHL 95 builds power while the button is held)
+    auto: 1.2,             // a held slap shot fires by itself (NHL 95 auto-releases the wind-up)
+    wristSpeed: 26, slapMin: 28, slapMax: 38,
+    aimZ: 0.78,            // stick fully sideways aims this far from the middle of the mouth (half-width 0.914 m)
+    heights: [0.12, 0.55, 1.0],   // puck height at the goal line: stick back = low, neutral = mid, toward the net = high
+    errZ: { wrist: 0.12, slap: 0.22 }, errY: { wrist: 0.1, slap: 0.18 },
+  },
+  burst: { time: 0.6, top: 1.2, accel: 1.8, cost: 0.4, regen: 0.15 },   // speed burst (NHL 95's C button), costs energy
+  checkMinSpeed: 4.5,      // a body check needs real closing speed (legacy 3.2): skate or burst into him
+  // aim error grows with distance beyond errNear metres (a point shot misses the net more than a slot shot)
+  errNear: 8,
+  aiErr: 2.2,              // AI shooters' aim error, as a multiple of the player's (the AI has no stick to aim with)
+  // goalie: he reacts after `react` s, then moves a pad, glove or blocker at `limb` m/s, up to the zone's reach.
+  // cover = body + that reach (at least minReach: he is already square to the shooter); P(save) = 1 / (1 + exp((miss distance - cover) / soft)). Zones by puck height.
+  goalie: { react: 0.1, limb: 3.5, soft: 0.155, minReach: 0.19, low: { body: 0.492, reach: 0.4 }, mid: { body: 0.512, reach: 0.4 }, high: { body: 0.482, reach: 0.42 } },
+};
+// Engine the playable page uses (tests and calibration keep the legacy defaults unless they ask for this).
+const PLAY_ENGINE = { feel: 'nhl95', skating: 'rated', roster: 'spread', blade: 'reach' };
+
 // Game formats. Roles listed per side; 'G' is the goalie.
 const LINEUPS = {
   0: [],
@@ -54458,7 +54517,7 @@ const MODES = {
   lab: { label: 'Puck lab', skaters: [0, 0], periods: 1, periodSec: 9999, goalies: [false, false], lab: true },
 };
 
-return { RINK, PUCK, SHOT, SKATE, PENALTY, GOALIE, LINEUPS, MODES };
+return { RINK, PUCK, SHOT, SKATE, PENALTY, GOALIE, FEEL95, PLAY_ENGINE, LINEUPS, MODES };
 })();
 __m.ratings = (() => {
 // M1. Player attribute schema (research/nhl95-reference-study/MECHANICS-MATRIX.md M1).
@@ -54511,6 +54570,34 @@ function rosterRatings(kind, seed, team, role, isG) {
 const dev = (v) => (v - NEUTRAL) / 50;
 
 return { neutralRatings, rosterRatings, NEUTRAL, SKATER_ATTRS, GOALIE_ATTRS, WEIGHT_NEUTRAL, dev };
+})();
+__m.skating = (() => {
+// M2. Attribute-dependent skating. Multipliers on the SKATE constants, exactly 1 for a neutral player
+// (rating 50, 90 kg), so a neutral roster with engine.skating = 'rated' reproduces 'legacy' exactly.
+//
+// Shapes follow NHL 95's skating (skate95.asm doplayeracc / playeracc: top speed from the speed
+// rating; acceleration rising with agility and falling with weight), with ranges set to plausible
+// physical spreads rather than NHL 95's (its best skater is 1.75x the worst; real NHL top speeds
+// differ by roughly +-12%). These spreads are design choices, not fitted to any statistic:
+//   top speed   x (1 + 0.12 dev(speed))         rating 0..100 -> 0.88..1.12   (7.9-10.1 m/s)
+//   accel       x (1 + 0.25 dev(agility)) x sqrt(90 kg / weight)              (75 kg: x1.10, 110 kg: x0.90)
+//   edges       x (1 + 0.20 dev(agility))       lateral acceleration (how tight a skater turns at speed)
+//   turn rate   x (1 + 0.20 dev(agility))       how fast the body faces the direction of travel
+const { dev, WEIGHT_NEUTRAL } = __m.ratings;
+
+const SKATING_SPREAD = { top: 0.12, accel: 0.25, edges: 0.20, turn: 0.20 };
+
+function skateFactors(r) {
+  const S = SKATING_SPREAD;
+  return {
+    top: 1 + S.top * dev(r.speed),
+    accel: (1 + S.accel * dev(r.agility)) * Math.sqrt(WEIGHT_NEUTRAL / r.weight),
+    edges: 1 + S.edges * dev(r.agility),
+    turn: 1 + S.turn * dev(r.agility),
+  };
+}
+
+return { skateFactors, SKATING_SPREAD };
 })();
 __m.puck = (() => {
 // Puck physics. Pure functions over plain objects so the node tests and the game
@@ -54633,6 +54720,160 @@ function leadPass(from, to, speed) {
 
 return { makePuck, boards, reflect, stepPuck, leadPass };
 })();
+__m.ik = (() => {
+// Two-bone arm IK (from the parked wip/hermes-stick-rig 2b58f3a games/shared/rig/ik.js; import path changed).
+//
+// Adapted from gridiron-physics web/mesh/ik.js (damped least squares over the arm
+// chain, with a "stay" term so the solve adapts the authored pose instead of
+// inventing a new one). That solver targets a palm on a contact point during a
+// tackle; this one targets a grip point and is used by football, basketball and
+// hockey alike, so it lives in games/shared/ rather than inside one sport.
+//
+// Body space: +x forward, +y up, +z the athlete's right, metres (vendor/stack/skeleton.js).
+// A pose is per-joint angles in radians; fk() turns it into positions + rotations.
+
+const { fk, D, fill } = __m.skeleton;
+
+const tw = (R, p, l) => [
+  p[0] + R[0] * l[0] + R[1] * l[1] + R[2] * l[2],
+  p[1] + R[3] * l[0] + R[4] * l[1] + R[5] * l[2],
+  p[2] + R[6] * l[0] + R[7] * l[1] + R[8] * l[2],
+];
+
+// Joint limits, radians. Shoulder: flex (+ swings forward), abd (+ out), twist.
+// Elbow: flex only. Chosen so the solve cannot hyper-extend or invert the arm.
+const LIMITS = {
+  sh: [[-80 * D, 205 * D], [-35 * D, 145 * D], [-60 * D, 60 * D]],
+  el: [[-8 * D, 160 * D]],
+};
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+/** Palm/grip centre: the shaft or handle passes through the middle of the fist. */
+function gripPoint(J, side) {
+  const s = side === 'R' ? 1 : -1;
+  const j = J['wr' + side];
+  return tw(j.R, j.p, [0.004, -0.052, -s * 0.014]);
+}
+
+/**
+ * Solve one arm so its grip point reaches `target` (body space).
+ * opts: { stay, iters, seed }  stay = how hard the solve holds the authored angles.
+ * Returns { pose, residual, angles } — residual is metres, and a caller must treat
+ * anything above its tolerance as "this target is not reachable".
+ */
+function solveArmToPoint(pose, side, target, opts = {}) {
+  const sh = 'sh' + side, el = 'el' + side;
+  const P = fill(pose);
+  const stay = opts.stay ?? 0.004;
+  const iters = opts.iters ?? 12;
+  const x0 = [...P[sh], P[el]];
+  let x = x0.slice();
+  // Analytic seed: close the 2-bone chain by the law of cosines, then point the
+  // shoulder at the target. The damped solve only has to tidy up from here.
+  {
+    const J0 = fk(P);
+    const shP = J0[sh].p;
+    const v = [target[0] - shP[0], target[1] - shP[1], target[2] - shP[2]];
+    const d = Math.hypot(v[0], v[1], v[2]) || 1e-6;
+    const l1 = 0.29, l2 = 0.26;
+    const dc = Math.min(l1 + l2 - 1e-4, Math.max(Math.abs(l1 - l2) + 1e-3, d));
+    const cosE = (l1 * l1 + l2 * l2 - dc * dc) / (2 * l1 * l2);
+    const e = Math.PI - Math.acos(Math.max(-1, Math.min(1, cosE)));
+    const sideSign = side === 'R' ? 1 : -1;
+    const flex = Math.atan2(v[0], -v[1]);
+    const abd = -sideSign * Math.atan2(v[2], Math.hypot(v[0], v[1]));
+    x = [flex, abd, 0, e];
+  }
+
+  const residuals = (y) => {
+    const J = fk({ ...P, [sh]: y.slice(0, 3), [el]: y[3] });
+    const p = gripPoint(J, side);
+    const r = [p[0] - target[0], p[1] - target[1], p[2] - target[2]];
+    for (let k = 0; k < 4; k++) r.push(stay * (y[k] - x0[k]));
+    return r;
+  };
+  const err = (r) => r.reduce((s, v) => s + v * v, 0);
+
+  for (let it = 0; it < iters; it++) {
+    const r0 = residuals(x);
+    if (Math.sqrt(r0[0] ** 2 + r0[1] ** 2 + r0[2] ** 2) < 1e-4) break;
+    // numeric Jacobian, 4 params x 5 residuals
+    const h = 1e-4, Jm = [];
+    for (let k = 0; k < 4; k++) {
+      const y = x.slice(); y[k] += h;
+      const r1 = residuals(y);
+      Jm.push(r1.map((v, i) => (v - r0[i]) / h));
+    }
+    // normal equations: (J^T J + lambda I) dx = -J^T r
+    const A = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+    const b = [0, 0, 0, 0];
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < 4; j++) {
+        let s = 0;
+        for (let k = 0; k < r0.length; k++) s += Jm[i][k] * Jm[j][k];
+        A[i][j] = s;
+      }
+      let s = 0;
+      for (let k = 0; k < r0.length; k++) s += Jm[i][k] * r0[k];
+      b[i] = -s;
+    }
+    const lambda = 1e-3;
+    for (let i = 0; i < 4; i++) A[i][i] += lambda;
+    const dx = solve4(A, b);
+    if (!dx) break;
+    let step = 1;
+    const before = err(r0);
+    for (let tries = 0; tries < 6; tries++) {
+      const y = x.map((v, i) => v + dx[i] * step);
+      // clamp to the joint limits
+      for (let k = 0; k < 3; k++) y[k] = clamp(y[k], LIMITS.sh[k][0], LIMITS.sh[k][1]);
+      y[3] = clamp(y[3], LIMITS.el[0][0], LIMITS.el[0][1]);
+      if (err(residuals(y)) < before) { x = y; break; }
+      step *= 0.5;
+      if (tries === 5) { x = y; }
+    }
+  }
+  const r = residuals(x);
+  return {
+    pose: { ...P, [sh]: x.slice(0, 3), [el]: x[3] },
+    residual: Math.hypot(r[0], r[1], r[2]),
+    angles: x,
+  };
+}
+
+/** Solve both arms to two targets. Returns pose + per-side residual. */
+function solveArms(pose, targets, opts = {}) {
+  let out = pose;
+  const residual = {};
+  for (const side of ['R', 'L']) {
+    if (!targets[side]) continue;
+    const r = solveArmToPoint(out, side, targets[side], opts);
+    out = r.pose;
+    residual[side] = r.residual;
+  }
+  return { pose: out, residual };
+}
+
+// 4x4 Gaussian elimination with partial pivoting.
+function solve4(A, b) {
+  const n = 4, M = A.map((row, i) => [...row, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let piv = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+    if (Math.abs(M[piv][c]) < 1e-12) return null;
+    [M[c], M[piv]] = [M[piv], M[c]];
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const f = M[r][c] / M[c][c];
+      for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  return [0, 1, 2, 3].map((i) => M[i][n] / M[i][i]);
+}
+
+return { gripPoint, solveArmToPoint, solveArms, LIMITS };
+})();
 __m.poses = (() => {
 // Hockey adapter for Gridiron's sprite-stack body (web/stack/, copied unmodified
 // from gridiron-physics@49c4000). It adds a stick and skate blades to the body
@@ -54645,17 +54886,19 @@ __m.poses = (() => {
 // solved here in body space for each pose (top hand to blade on the ice) and
 // handed to the part through a module variable. That hook is the main adapter
 // cost and the first thing to generalise if the stack becomes shared tech.
-const { PARTS, PAL, sdRoundBox, sdCone } = __m.body;
+// (Since the render branch: the stick is no longer a baked part. It is drawn per frame in world space
+// from stickOf, the same geometry the physics uses; see render.js.)
+const { PARTS, PAL, sdRoundBox, BAKE } = __m.body;
 const { ACTIONS } = __m.actions;
-const { fk, D, sampleKeys, apply, applyT } = __m.skeleton;
+const { fk, D, sampleKeys, apply } = __m.skeleton;
+const { solveArmToPoint, gripPoint } = __m.ik;
+// Bake footprint: with the stick drawn separately, only the body bakes. Falls stretch the arms past the
+// vendor default (1.15 m: fall frames 7-9 clipped); 1.3 m clears every frame (tests/poses.test.mjs).
+BAKE.half = 1.3;
 
 const deg = (a) => a.map((x) => (typeof x === 'number' ? x * D : x));
 const at = (J, n, c) => { const o = J[n].R, p = J[n].p; return [p[0] + o[0] * c[0] + o[1] * c[1] + o[2] * c[2], p[1] + o[3] * c[0] + o[4] * c[1] + o[5] * c[2], p[2] + o[6] * c[0] + o[7] * c[1] + o[8] * c[2]]; };
 const SOLE = -0.125, BLADE_HALF = 0.15;
-// Furthest the drawn stick may reach from the pelvis in x or z: inside voxelize's +-1.15 m footprint
-// with a margin for the shaft and blade thickness.
-const REACH_LIMIT = 1.08;
-
 /** Lowest point of the skate blades in FK body space: where the ice is for this pose. */
 function groundY(J) {
   let y = 1e9;
@@ -54663,7 +54906,13 @@ function groundY(J) {
   return y;
 }
 
-// Stick geometry per pose, in body space: top hand T, blade heel B, blade toe E.
+// Stick geometry per pose, in body space: top hand T, blade heel H, blade toe E, ice level g.
+// THIS IS THE PHYSICS STICK: the sim's puck-contact point (bladeOf) is the midpoint of H and E, and
+// the renderer draws exactly this geometry as a separate world-space mesh (render.js), so the drawn
+// blade is where the physics blade is. It is not baked into the player sprite any more (the bake's
+// +-1.15 m footprint cut the blade off). Known issue, left for a separate mechanics change: the blade
+// is bent sideways off the shaft (a real stick is planar, blade continuing the shaft's line); fixing
+// it moves the contact point, so it needs its own paired-seed experiment.
 function stickOf(J, s) {
   const T = at(J, 'wrL', [0.02, -0.07, 0]);
   const g = groundY(J);
@@ -54675,69 +54924,20 @@ function stickOf(J, s) {
   }
   else B = [s.blade[0], g + (s.blade[1] === 'ice' ? 0.03 : s.blade[1]), s.blade[2]];
   // shaft length is fixed: slide the heel along the hand-to-target line
-  const L = 1.5;
-  const heel = (B) => {
-    const d = [B[0] - T[0], B[1] - T[1], B[2] - T[2]], dl = Math.hypot(...d) || 1;
-    return { H: s.blade === 'drop' ? B : [T[0] + d[0] / dl * Math.min(L, dl), T[1] + d[1] / dl * Math.min(L, dl), T[2] + d[2] / dl * Math.min(L, dl)], hx: d[0] / dl, hz: d[2] / dl };
-  };
-  // PHYSICS stick (H0, E0): the original geometry. The sim's puck-contact point (bladeOf) uses it, so
-  // physics and every baseline are unchanged by the visual fixes below; moving contact to the drawn
-  // blade is a separate, tested change.
-  const p0 = heel(B), H0 = p0.H, side = [p0.hz, 0, -p0.hx], sl = Math.hypot(side[0], side[2]) || 1;
-  const E0 = [H0[0] - side[0] / sl * 0.3, H0[1] + 0.01, H0[2] - side[2] / sl * 0.3];
-  // DRAWN stick (H, E). Two fixes for "the sticks look backwards":
-  //  1. reach: the original carry target put the blade only ~0.1 m ahead of the top hand, so with the
-  //     58-degree camera the shaft drew straight down the screen and skaters facing up-screen seemed to
-  //     drag it behind them. Skaters carry the blade further out: +0.55 m forward, +0.1 m to the
-  //     forehand side, blended out as the blade lifts (wind-ups unchanged). Goalies keep theirs.
-  //  2. blade direction: a stick is planar, so seen from above the blade continues the shaft's line,
-  //     toe away from the player. The original bent the blade sideways off the shaft.
-  //  The whole drawn stick must stay inside the voxel bake footprint (vendor/stack/body.js voxelize:
-  //  +-1.15 m around the pelvis), or the blade is cut off and the stick never reaches the ice. The
-  //  first try pushed the toe to ~1.7 m and lost the blade; the reach is now shrunk until the toe fits.
-  let toe = 0.27; const LIM = REACH_LIMIT;
-  // k scales the extra reach; toe shortens the drawn blade; f pulls the blade target in toward the hands
-  // (some original targets, e.g. the fall's stick laid out at 1.6 m, never fitted either). In that order.
-  const solve = (k, f) => {
-    let BV = B;
-    if (!s.goalie && s.blade !== 'drop') {
-      const w = Math.max(0, Math.min(1, 1 - (B[1] - g - 0.03) / 0.3)) * k;
-      BV = [B[0] + 0.3 * w, B[1], B[2] + 0.12 * w];
-    }
-    BV = [T[0] + (BV[0] - T[0]) * f, BV[1], T[2] + (BV[2] - T[2]) * f];
-    const pv = heel(BV), H = pv.H, hl = Math.hypot(pv.hx, pv.hz) || 1;
-    return { H, E: [H[0] + pv.hx / hl * toe, H[1] + 0.01, H[2] + pv.hz / hl * toe] };
-  };
-  const over = (st) => Math.max(Math.abs(st.E[0]), Math.abs(st.E[2]), Math.abs(st.H[0]), Math.abs(st.H[2])) > LIM;
-  let k = 1, f = 1, st = solve(k, f);
-  while (over(st) && k > 0) { k = Math.max(0, k - 0.1); st = solve(k, f); }
-  while (over(st) && toe > 0.12) { toe -= 0.03; st = solve(k, f); }
-  while (over(st) && f > 0.6) { f -= 0.05; st = solve(k, f); }
-  if (over(st)) {
-    // last resort (falls, arms stretched to the edge of the footprint): the drawn stick lies on the
-    // ice alongside the player, blade beside the hip
-    const side = T[2] >= 0 ? 1 : -1, BV = [0.15, g + 0.03, 0.8 * side];
-    const pv = heel(BV), hl = Math.hypot(pv.hx, pv.hz) || 1;
-    st = { H: pv.H, E: [pv.H[0] + pv.hx / hl * toe, pv.H[1] + 0.01, pv.H[2] + pv.hz / hl * toe] };
-    if (over(st)) st = { H: [0.15, BV[1], 0.8 * side], E: [0.15 - toe, BV[1] + 0.01, 0.8 * side] };
-  }
-  return { T, H: st.H, E: st.E, H0, E0, g };
+  const L = 1.5, d = [B[0] - T[0], B[1] - T[1], B[2] - T[2]], dl = Math.hypot(...d) || 1;
+  const H = s.blade === 'drop' ? B : [T[0] + d[0] / dl * Math.min(L, dl), T[1] + d[1] / dl * Math.min(L, dl), T[2] + d[2] / dl * Math.min(L, dl)];
+  const hx = d[0] / dl, hz = d[2] / dl, side = [hz, 0, -hx];
+  const sl = Math.hypot(side[0], side[2]) || 1;
+  const E = [H[0] - side[0] / sl * 0.3, H[1] + 0.01, H[2] - side[2] / sl * 0.3];
+  // PLANAR blade (correctness fix, engine.blade = 'planar'): a stick is planar, so the blade continues the
+  // shaft line from the heel, toe away from the player, 0.27 m long. The legacy E points back toward the
+  // player (about -0.29 m along the facing in every action); see tests/blade.test.mjs.
+  const sh = [H[0] - T[0], H[2] - T[2]], shl = Math.hypot(sh[0], sh[1]) || 1;
+  const Ep0 = [H[0] + sh[0] / shl * 0.27, H[1] + 0.01, H[2] + sh[1] / shl * 0.27];
+  // H0 / E0: the physics names (the drawn stick is the physics stick since the render branch)
+  return { T, H, E, H0: H, E0: E, Ep0, g };
 }
 
-// the current pose's stick, read by the stick part while that pose voxelises
-let CUR = null;
-const local = (J, w) => applyT(J.wrR.R, [w[0] - J.wrR.p[0], w[1] - J.wrR.p[1], w[2] - J.wrR.p[2]]);
-const stickPart = {
-  prio: 3, thin: true, joint: 'wrR', bounds: [[-0.1, -0.1, -0.1], [0.1, 0.1, 0.1]],
-  sdf: (p) => (CUR ? Math.min(sdCone(p, CUR.t, CUR.h, 0.02, 0.018), sdCone(p, CUR.h, CUR.e, 0.026, 0.022)) : 1),
-  mat: (p) => {
-    if (!CUR) return PAL.BELT;
-    const dh = Math.hypot(p[0] - CUR.h[0], p[1] - CUR.h[1], p[2] - CUR.h[2]);
-    const dt = Math.hypot(p[0] - CUR.t[0], p[1] - CUR.t[1], p[2] - CUR.t[2]);
-    return dh < 0.05 || sdCone(p, CUR.h, CUR.e, 0.03, 0.03) < 0 || dt < 0.07 ? PAL.SOLE : PAL.BELT;
-  },
-};
-PARTS.push(stickPart);
 // skate blades under the boots
 for (const an of ['anR', 'anL']) {
   PARTS.push({
@@ -54748,16 +54948,7 @@ for (const an of ['anR', 'anL']) {
 }
 
 /** Attach the stick for one pose and return the pose (called inside each action fn). */
-function withStick(pose, s) {
-  const J = fk(pose);
-  const st = stickOf(J, s);
-  const t = local(J, st.T), h = local(J, st.H), e = local(J, st.E);
-  CUR = { t, h, e };
-  const mn = [0, 1, 2].map((i) => Math.min(t[i], h[i], e[i]) - 0.06), mx = [0, 1, 2].map((i) => Math.max(t[i], h[i], e[i]) + 0.06);
-  stickPart.bounds = [mn, mx];
-  pose._stick = s;
-  return pose;
-}
+function withStick(pose, s) { pose._stick = s; return pose; }
 
 // ---------------------------------------------------------------- poses
 const UPPER = {
@@ -54873,8 +55064,119 @@ const HOCKEY = {
   gGlove: { dur: 0.45, frames: 6, fn: G_GLOVE },
   gBlocker: { dur: 0.45, frames: 6, fn: G_BLOCKER },
 };
-Object.assign(ACTIONS, HOCKEY);
 const HOCKEY_KEYS = Object.keys(HOCKEY);
+
+// ---------------------------------------------------------------- the drawn stick (visual only)
+// The physics stick above (stickOf) is not a real stick: it hangs from the top hand to a target spot, its
+// length changes with the pose (0.75-1.5 m), the bottom hand is nowhere near it (about 0.55 m off) and the
+// blade sticks out at 90 degrees pointing back at the skater. It stays exactly as it is, because the puck's
+// contact point (sim.bladeOf) comes from it and every test and calibration depends on that point.
+// What is DRAWN is a real stick, built per sprite frame:
+//   - the blade lies flat along the shaft's heading, centred on the physics contact point (so the puck,
+//     which sits at the contact point, is on the drawn blade);
+//   - the shaft is rigid, HELD.shaft from the top hand to the heel;
+//   - both arms are solved (src/ik.js) so the top hand holds the end of the shaft and the bottom hand
+//     holds it HELD.grip further down. The sprite is baked from this held pose, so the hands in the
+//     picture are on the stick.
+// Goalies hold theirs in one hand (no bottom-hand solve); a fall drops the stick (left as authored).
+// margin / stay / handTop / handW chosen by a sweep (top hand 1.00-1.05 m while skating, both hands within 0.02 m)
+const HELD = { shaft: 1.45, grip: 0.5, blade: 0.27, margin: 0.52, stay: 0.1, handTop: 1.05, handW: 6 };
+
+// Physics contact point (body space, FK y) for a blade mode: the one place sim.bladeOf and the drawn stick
+// agree on. 'legacy' / 'planar': the midpoint of the physics blade, as before. 'reach': legacy moved out
+// to NHL 95's carry distance while the blade is on the ice. NHL 95 (ROM HotList, with-puck frames 331-402)
+// carries the puck about 2.3 m ahead of a player whose collision radius is 8 units = 0.74 m; scaled to our
+// 0.39 m skaters that is about 1.2 m ahead, centred. Legacy carries it 0.70 m ahead, 0.25 m to the side, which
+// also forced the rigid drawn stick upright (top hand at head height). The shift fades out as the blade
+// lifts (0.05 m -> 0.30 m), so wind-ups and follow-throughs keep their arcs. Goalies are not shifted.
+const REACH = { add: 0.5, center: 0.6, low: 0.05, high: 0.3 };
+function contactOf(stick, g, mode, goalie = false) {
+  const E = mode === 'planar' ? stick.Ep0 : stick.E0;
+  const m = [(stick.H0[0] + E[0]) / 2, (stick.H0[1] + E[1]) / 2, (stick.H0[2] + E[2]) / 2];
+  if (mode === 'reach' && !goalie) {
+    const w = Math.max(0, Math.min(1, 1 - (m[1] - g - REACH.low) / (REACH.high - REACH.low)));
+    m[0] += REACH.add * w; m[2] *= 1 - REACH.center * w;
+  }
+  return m;
+}
+// the blade mode the sprites and drawn sticks are built for (the playable page's engine.blade)
+const DRAWN_BLADE = 'reach';
+const v3 = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], k: (a, s) => [a[0] * s, a[1] * s, a[2] * s], len: (a) => Math.hypot(a[0], a[1], a[2]) };
+const unit = (a) => v3.k(a, 1 / (v3.len(a) || 1));
+const heldCache = new Map();
+const clearHeld = () => heldCache.clear();   // after changing HELD (tuning scripts)
+/** Held pose and drawn stick for action `name` at normalized time u (sprite-frame times). Body space. */
+function heldAt(name, u) {
+  const key = name + ':' + u;
+  if (heldCache.has(key)) return heldCache.get(key);
+  const a = HOCKEY[name], pose = a.fn(u), J = fk(pose), s = stickOf(J, pose._stick), g = groundY(J);
+  const C = contactOf(s, g, DRAWN_BLADE, !!pose._stick.goalie);   // = sim.bladeOf for a skater in DRAWN_BLADE mode
+  let out;
+  if (pose._stick.blade === 'drop') out = { pose, T: s.T, H: s.H, E: s.E, B: null, C, g, res: 0 };
+  else {
+    const goalie = !!pose._stick.goalie;
+    const L = HELD.shaft * (goalie ? 0.85 : 1), REACH = 0.56;   // arm 0.29 + 0.26 m, grip a little short of full stretch
+    const SL = J.shL.p, SR = J.shR.p;
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const blade = (dir) => { const hd = unit([dir[0], 0, dir[2]]); return { H: v3.sub(C, v3.k(hd, HELD.blade / 2)), E: v3.add(C, v3.k(hd, HELD.blade / 2)) }; };
+    // choose where the top hand goes: on a sphere of radius L around the heel, searched around the authored
+    // hand direction. Cost: the top hand outside the left arm's reach, the bottom grip (0.3-0.8 m down the
+    // shaft, nearest the right shoulder) outside the right arm's reach, and distance from the authored hand.
+    let bl = blade(v3.sub(C, s.T)), best = null;
+    for (let pass = 0; pass < 2; pass++) {
+      const H = bl.H, d0 = unit(v3.sub(s.T, H));
+      const e1 = unit(Math.abs(d0[1]) < 0.9 ? [-d0[2], 0, d0[0]] : [1, 0, 0]), e2 = [d0[1] * e1[2] - d0[2] * e1[1], d0[2] * e1[0] - d0[0] * e1[2], d0[0] * e1[1] - d0[1] * e1[0]];
+      best = null;
+      for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) {
+        const a = i * 5 * D, b = j * 5 * D;
+        const dir = unit(v3.add(v3.add(v3.k(d0, Math.cos(a) * Math.cos(b)), v3.k(e1, Math.sin(a) * Math.cos(b))), v3.k(e2, Math.sin(b))));
+        const X = v3.add(H, v3.k(dir, L)), down = v3.k(dir, -1);
+        const k = goalie ? 0 : Math.max(0.3, Math.min(0.8, dot(v3.sub(SR, X), down)));
+        const Bp = v3.add(X, v3.k(down, k));
+        // aim inside reach (HELD.margin): right at full stretch the arm solve can fold the wrong way.
+        // A top hand above HELD.handTop (waist height) costs extra, so the stick is not held up at the chest.
+        const cost = Math.max(0, v3.len(v3.sub(X, SL)) - HELD.margin) * 10 + (goalie ? 0 : Math.max(0, v3.len(v3.sub(Bp, SR)) - HELD.margin) * 10)
+          + v3.len(v3.sub(X, s.T)) * HELD.stay + (goalie ? 0 : Math.abs(k - HELD.grip) * 0.1)
+          + (goalie ? 0 : Math.max(0, X[1] - g - HELD.handTop) * HELD.handW);
+        if (!best || cost < best.cost) best = { cost, X, dir, k };
+      }
+      bl = blade(v3.k(best.dir, -1));   // re-aim the blade along the chosen shaft, and search once more
+    }
+    const within = (S, X) => { const d = v3.sub(X, S), l = v3.len(d); return l <= REACH ? X : v3.add(S, v3.k(d, REACH / l)); };
+    const rT = solveArmToPoint(pose, 'L', within(SL, best.X));
+    let P = rT.pose, J2 = fk(P);
+    const Tg = gripPoint(J2, 'L');
+    const { H, E } = blade(v3.sub(C, Tg));   // final blade: along the shaft from where the top hand really is
+    const u = unit(v3.sub(Tg, H)), T = v3.add(H, v3.k(u, L));    // the shaft: rigid, heel through the top hand
+    let B = null, res = rT.residual;
+    if (!goalie) {
+      const down = v3.k(u, -1), dT = v3.len(v3.sub(Tg, H));
+      const kMax = Math.min(0.8, dT - 0.05), k0 = Math.max(0.3, Math.min(kMax, dot(v3.sub(J2.shR.p, Tg), down)));
+      // grip candidates along the shaft; keep the solve whose hand ends up closest to the shaft
+      let bestR = null;
+      for (const k of [k0, k0 - 0.1, k0 + 0.1, HELD.grip, 0.4, 0.6]) {
+        if (k < 0.3 || k > kMax) continue;
+        const r = solveArmToPoint(P, 'R', within(J2.shR.p, v3.add(Tg, v3.k(down, k))));
+        const Bq = gripPoint(fk(r.pose), 'R'), w = v3.sub(Bq, Tg), along = dot(w, down);
+        const off = v3.len(v3.sub(w, v3.k(down, along)));
+        if (!bestR || off < bestR.off) bestR = { r, off };
+      }
+      P = bestR.r.pose; J2 = fk(P); B = gripPoint(J2, 'R');
+      res = Math.max(res, bestR.off);
+    }
+    out = { pose: { ...P, _stick: pose._stick }, T, Tg, H, E, B, C, g, res };
+  }
+  heldCache.set(key, out);
+  return out;
+}
+/** Sprite frame index for an action at time t (seconds), exactly as the renderer picks it. */
+function frameIndex(name, t) {
+  const a = HOCKEY[name];
+  return a.loop ? Math.floor(((t / a.dur) % 1 + 1) % 1 * a.frames) % a.frames : Math.min(a.frames - 1, Math.round(Math.min(1, t / a.dur) * (a.frames - 1)));
+}
+const frameU = (name, i) => { const a = HOCKEY[name]; return a.loop ? i / a.frames : (a.frames === 1 ? 0 : i / (a.frames - 1)); };
+// the sprites bake from the held pose (the bake samples fn at exactly the frameU times)
+for (const [name, a] of Object.entries(HOCKEY)) ACTIONS[name] = { ...a, fn: (u) => heldAt(name, u).pose };
 
 /** Pose of an action at time t (seconds) or loop phase, with its stick, in FK body space. */
 function poseAt(name, t) {
@@ -54886,7 +55188,7 @@ function poseAt(name, t) {
 }
 
 
-return { jointPoint: at, groundY, stickOf, poseAt, REACH_LIMIT, HOCKEY, HOCKEY_KEYS };
+return { jointPoint: at, groundY, stickOf, contactOf, heldAt, frameIndex, poseAt, HOCKEY, HOCKEY_KEYS, HELD, REACH, DRAWN_BLADE, clearHeld, frameU };
 })();
 __m.helpers = (() => {
 // Small rule helpers shared by the sim and the AI.
@@ -54920,12 +55222,94 @@ function laneOpen(S, a, b) {
 
 return { choosePassTarget, laneOpen, attackDir };
 })();
+__m.rules = (() => {
+// Offside and icing, engine.rules = 'nhl95'. Behaviour follows the NHL 95 reference (penalty95.asm ChkOffsides,
+// logic95.asm a2offsides and the icing check on a touch). Written from the behaviour, not copied.
+//
+// OFFSIDE (ChkOffsides, a2offsides). Three depths past the blue line, in NHL 95 units (3 per foot):
+//   flag   the puck crosses the line into the zone while a skater of the attacking team is deeper than
+//          line + 10 (3.3 ft): that team is flagged.
+//   clear  every step, a flagged team is cleared once none of its skaters is deeper than line + 19 (6.3 ft):
+//          a skater just inside the line counts as back. Until then the team cannot re-enter.
+//   call   a touch by a skater of a flagged team calls offside only when the puck is at least line + 24
+//          (8 ft) deep. A touch near the line or outside the zone does not.
+// NHL 95's line is at 82 units (27.3 ft); Rink '95 draws its line at 25 ft (RINK.blueX). The rules measure from
+// the drawn line, so there is no invisible line; the depths above are kept as tolerances relative to it.
+// engine.offsideTol = 'none' and engine.offsideLine = 'ref82' reproduce the first version, for experiments.
+//
+// ICING. A skater releases the puck (shot or pass) from his own half. If the puck then crosses the far goal line
+// untouched, icing is flagged. A non-goalie touch then calls icing against the team that iced it. A goalie touch
+// cancels the flag. (Not yet modelled: NHL 95 clears icing when the puck goes into the crease.)
+//
+// TOUCHES come from the engine's rules-only touch record (pk.touchN, pk.toucher), set on every touch path:
+// faceoff, shot, pass, hit, poke, deflection, tip, pickup and save.
+const { RINK } = __m.config;
+const { attackDir } = __m.helpers;
+
+const UNIT = 0.3048 / 3;                 // one NHL 95 unit, in metres
+const OFFSIDE_TOL = { flag: 10 * UNIT, clear: 19 * UNIT, call: 24 * UNIT };
+
+/** The offside geometry this game uses: the line and the three depths, in metres from centre. */
+function ruleGeometry(S) {
+  const line = S.engine.offsideLine === 'ref82' ? 82 * UNIT : RINK.blueX;
+  if (S.engine.offsideTol === 'none') return { line, flag: line, clear: line, call: -Infinity, aheadOfPuck: true };
+  return { line, flag: line + OFFSIDE_TOL.flag, clear: line + OFFSIDE_TOL.clear, call: line + OFFSIDE_TOL.call, aheadOfPuck: false };
+}
+
+function newRules() {
+  return { off: [false, false], px: null, seq: null, owner: null, origin: null, iceFlag: null };
+}
+
+const onIce = (p) => !p.isG && !p.benched && !p.inBox && !p.retired;
+
+// One step of the rules. Returns a whistle { kind, team } when a rule fires, else null.
+function rulesStep(S) {
+  const R = S.rules, pk = S.puck, G = ruleGeometry(S);
+  const touched = pk.toucher || null;
+  const newTouch = !!touched && (pk.touchN || 0) !== R.seq;
+  R.seq = pk.touchN || 0;
+
+  // release: the puck leaves a skater's stick. Its origin decides whether a later crossing is icing.
+  if (R.owner && !pk.owner) {
+    const q = R.owner;
+    R.origin = !q.isG && pk.x * attackDir(S, q.team) < 0 ? q.team : null;   // own half for that team
+    R.iceFlag = null;
+  }
+  R.owner = pk.owner || null;
+
+  // OFFSIDE: clear, then flag on entry
+  for (let t = 0; t < 2; t++) {
+    const d = attackDir(S, t);
+    if (R.off[t] && !S.skaters.some((p) => p.team === t && onIce(p) && p.x * d > G.clear)) R.off[t] = false;
+    if (R.px !== null && R.px * d <= G.line && pk.x * d > G.line && !R.off[t]) {
+      if (S.skaters.some((p) => p.team === t && onIce(p) && p.x * d > G.flag && (!G.aheadOfPuck || p.x * d > pk.x * d))) R.off[t] = true;
+    }
+  }
+  let fired = null;
+  if (newTouch && !touched.isG && R.off[touched.team] && onIce(touched) && pk.x * attackDir(S, touched.team) >= G.call) {
+    fired = { kind: 'offside', team: touched.team };
+  }
+
+  // ICING: flag on the far-line crossing, call on the next non-goalie touch
+  if (newTouch && touched.isG) R.iceFlag = null;
+  if (R.origin !== null && R.iceFlag === null && !pk.owner && !newTouch && pk.x * attackDir(S, R.origin) > RINK.goalX) {
+    R.iceFlag = { team: R.origin };
+  }
+  if (!fired && newTouch && !touched.isG && R.iceFlag) fired = { kind: 'icing', team: R.iceFlag.team };
+
+  R.px = pk.x;
+  return fired;
+}
+
+return { ruleGeometry, newRules, rulesStep, OFFSIDE_TOL };
+})();
 __m.ai = (() => {
 // Team AI: formation-aware positioning by role, plus carrier and defender decisions.
 // Works in each team's attack frame: ax grows toward the net it attacks, and az is
 // mirrored with it so LW is always on the left (negative az) whichever way it attacks.
-const { RINK, SKATE } = __m.config;
+const { RINK, SKATE, FEEL95 } = __m.config;
 const { attackDir, choosePassTarget, laneOpen } = __m.helpers;
+const { REACH } = __m.poses;
 
 const LANE = { LW: -7, C: 0, RW: 7, LD: -4.5, RD: 4.5, X: 2 };
 const isD = (r) => r === 'LD' || r === 'RD';
@@ -54953,14 +55337,18 @@ function aiIntent(S, p) {
 
   // ---------------- carrying the puck
   if (own === p) {
-    const goal = toW(G, 0), gd = Math.hypot(goal.x - p.x, goal.z - p.z);
-    const ang = Math.abs(Math.atan2(me.az, G - me.ax));
+    // blade 'reach' carries the puck REACH.add further out: judge shots and the drive to the net from that
+    // point, so the AI shoots from the same puck positions as before (not 0.5 m closer, or from behind the line)
+    const fwd = p.bladeMode === 'reach' ? REACH.add : 0;
+    const meS = fwd ? { ax: me.ax + fwd * d * Math.cos(p.yaw), az: me.az + fwd * d * Math.sin(p.yaw) } : me;
+    const goal = toW(G, 0), gd = fwd ? Math.hypot(G - meS.ax, meS.az) : Math.hypot(goal.x - p.x, goal.z - p.z);
+    const ang = Math.abs(Math.atan2(meS.az, G - meS.ax));
     // pressure: nearest opponent in front
     let press = 99;
     for (const o of opps) { const dx = o.x - p.x, dz = o.z - p.z, e = Math.hypot(dx, dz); if ((dx * Math.cos(p.yaw) + dz * Math.sin(p.yaw)) > -0.5) press = Math.min(press, e); }
     // drive to the net along a lane, dodging the nearest defender
     const laneZ = clamp(me.az * 0.85, -6, 6) + Math.sin(S.t * 0.7 + p.id) * 1.5;
-    go(Math.min(G - 2.5, me.ax + 8), me.ax > G - 12 ? me.az * 0.5 : laneZ, 1);
+    go(Math.min(G - 2.5 - fwd, me.ax + 8), me.ax > G - 12 ? me.az * 0.5 : laneZ, 1);
     for (const o of opps) {
       const ex = p.x - o.x, ez = p.z - o.z, e = Math.hypot(ex, ez);
       if (e < 3.2) { it.mx += ex / e * (3.2 - e) * 0.35; it.mz += ez / e * (3.2 - e) * 0.35; }
@@ -54968,7 +55356,7 @@ function aiIntent(S, p) {
     const rate = S.t - (p.lastThink || 0);
     if (rate > 0.15) {
       p.lastThink = S.t;
-      if (me.ax > G - 16 && me.ax < G + 0.5 && ang < 1.0) {
+      if (meS.ax > G - 16 && meS.ax < G + 0.5 && ang < 1.0) {
         const close = gd < 8, room = press > 3.5;
         if ((close && S.R() < 0.45) || (!close && room && gd < 17 && S.R() < 0.12)) { it.shoot = !close && room && S.R() < 0.5 ? 'slap' : 'wrist'; return it; }
       }
@@ -54987,11 +55375,24 @@ function aiIntent(S, p) {
   const chaser = team.filter((q) => q.down <= 0).reduce((a, b) => (dist(b, pk) < dist(a, pk) ? b : a), team[0]);
   if (!mineHasIt && p === chaser) {
     // aim a little ahead of a moving carrier
-    const lead = theyHaveIt ? 0.35 : 0.15, tx = pk.x + pk.vx * lead, tz = pk.z + pk.vz * lead;
+    const lead = theyHaveIt ? 0.35 : 0.15;
+    let tx = pk.x + pk.vx * lead, tz = pk.z + pk.vz * lead;
+    if (S.engine.feel === 'nhl95' && !own) {
+      // a loose puck: skate through it so the blade (ahead of the body) reaches it; with no glide, stopping at
+      // the puck would leave the blade short of it
+      const ex = tx - p.x, ez = tz - p.z, e = Math.hypot(ex, ez) || 1; tx += ex / e * 0.9; tz += ez / e * 0.9;
+    }
+    if (theyHaveIt && own.bladeMode === 'reach') {
+      // the carrier holds the puck REACH.add further out; chase the same spot relative to him as before
+      // (otherwise the chaser stops in front of him, slow and inside poke range: pokes +45%, hits -29%)
+      tx -= Math.cos(own.yaw) * REACH.add; tz -= Math.sin(own.yaw) * REACH.add;
+    }
     const a = toA(tx, tz); go(a.ax, a.az, 1);
     if (theyHaveIt) {
       const e = dist(p, own), closing = ((p.vx - own.vx) * (own.x - p.x) + (p.vz - own.vz) * (own.z - p.z)) / (e || 1);
-      if (e < SKATE.checkReach + 0.2 && closing > SKATE.checkMinSpeed && p.cool <= 0 && S.R() < 0.12) it.check = true;
+      const f95 = S.engine.feel === 'nhl95', minClose = f95 ? FEEL95.checkMinSpeed : SKATE.checkMinSpeed;
+      if (f95 && e > 1.5 && e < 6 && p.energy > 0.6 && S.R() < 0.05) it.burst = true;   // burst at the carrier (rng only in nhl95 feel)
+      if (e < SKATE.checkReach + 0.2 && closing > minClose && p.cool <= 0 && S.R() < 0.12) it.check = true;
       else if (e < SKATE.pokeReach && p.cool <= 0 && S.R() < 0.05) it.check = true;
     }
     return it;
@@ -55043,11 +55444,14 @@ __m.sim = (() => {
 // Hockey match: lineups, rules flow, possession, shots, passes, checks, goalies.
 // Deterministic: fixed 1/60 s steps, all randomness from the seeded rng.
 const { rng } = __m.rng;
-const { RINK, PUCK, SHOT, SKATE, GOALIE, LINEUPS, MODES, PENALTY } = __m.config;
+const { RINK, PUCK, SHOT, SKATE, GOALIE, LINEUPS, MODES, PENALTY, FEEL95 } = __m.config;
 const { makePuck, stepPuck, boards, leadPass } = __m.puck;
-const { HOCKEY, poseAt } = __m.poses;
+const { HOCKEY, poseAt, heldAt, frameIndex, frameU, contactOf } = __m.poses;
 const { aiIntent } = __m.ai;
 const { rosterRatings } = __m.ratings;
+const { skateFactors } = __m.skating;
+const { newRules, rulesStep } = __m.rules;
+const NO_SKATE = { top: 1, accel: 1, edges: 1, turn: 1 };   // legacy skating: every factor exactly 1
 const { attackDir, choosePassTarget, laneOpen } = __m.helpers;
 
 
@@ -55064,7 +55468,14 @@ function createGame(modeKey = 'regulation', seed = 'rink-95', opts = {}) {
   //   skating: 'legacy' | 'rated'  (M2: speed, acceleration, edges and turning from ratings)
   //   cadence: 'legacy' | 'rated'  (M3: AI decisions on per-player intervals from awareness)
   //   roster:  'neutral' | 'spread' (M1: who gets which ratings)
-  const engine = { skating: 'legacy', cadence: 'legacy', roster: 'neutral', ...(opts.engine || {}) };
+  // blade: 'legacy' (contact on the sideways blade, the baseline) | 'planar' (the blade continues the shaft, M-blade fix)
+  // rules: 'none' | 'nhl95' (offside and icing, src/rules.js)
+  // offsideLine: 'rink' (the drawn blue line, RINK.blueX) | 'ref82' (NHL 95's 82 units; kept only to attribute experiments)
+  // offsideTol:  'nhl95' (NHL 95's flag / clear / whistle depths past the line) | 'none' (one threshold, the first version)
+  // clockRate:   game seconds per physics second; physics stays at 60 Hz
+  // feel: 'legacy' | 'nhl95' (config FEEL95: wind-up on press, aimed and lofted shots, stop on stick release,
+  //   speed burst, harder checks, height-aware goalie)
+  const engine = { skating: 'legacy', cadence: 'legacy', roster: 'neutral', blade: 'legacy', rules: 'none', offsideLine: 'rink', offsideTol: 'nhl95', clockRate: 1, feel: 'legacy', ...(opts.engine || {}) };
   const S = {
     engine, seedStr: String(seed),
     R: rng(seed), mode, modeKey, t: 0, period: 1, clock: periodSec || 0, periodSec, score: [0, 0],
@@ -55072,6 +55483,7 @@ function createGame(modeKey = 'regulation', seed = 'rink-95', opts = {}) {
     log: [], events: [], stats: [0, 1].map(() => ({ shots: 0, saves: 0, goals: 0, passes: 0, passesDone: 0, intercepts: 0, hits: 0 })),
     touch: 0, faceSpot: { x: 0, z: 0 }, banner: '', debug: { trails: [], marks: [] }, shootout: null, auto: !!opts.auto,
     penaltiesOn: PENALTY.enabled && (opts.penalties ?? !!mode.penalties), box: [],
+    rules: engine.rules === 'nhl95' ? newRules() : null,
   };
   if (mode.shootout) startShootout(S); else setLineups(S, mode.skaters, mode.goalies);
   if (mode.lab) { S.phase = 'play'; } else if (!mode.shootout) faceoffAt(S, 0, 0);
@@ -55082,7 +55494,8 @@ function createGame(modeKey = 'regulation', seed = 'rink-95', opts = {}) {
 function makeSkater(S, team, role) {
   const isG = role === 'G';
   return { id: S.skaters.length, team, role, isG, x: 0, z: 0, vx: 0, vz: 0, yaw: 0, act: isG ? 'gStance' : 'hGlide', ph: S.R(), one: null, down: 0, cool: 0,
-    number: NUMS[role] + (team ? 1 : 0), skin: S.R(), intent: null, tried: -1, charge: 0, hold: null,
+    number: NUMS[role] + (team ? 1 : 0), skin: S.R(), intent: null, tried: -1, charge: 0, hold: null, energy: 1, burstT: 0,
+    bladeMode: S.engine ? S.engine.blade : 'legacy',
     r: rosterRatings(S.engine ? S.engine.roster : 'neutral', S.seedStr, team, role, isG) };
 }
 function addSkater(S, team, role, at = {}) { const p = makeSkater(S, team, role); Object.assign(p, at); S.skaters.push(p); p.id = S.skaters.length - 1; return p; }
@@ -55099,6 +55512,7 @@ function setLineups(S, skaters, goalies = [true, true]) {
 
 // ---------------------------------------------------------------- faceoffs
 function faceoffAt(S, fx, fz) {
+  if (S.rules) S.rules = newRules();          // a new faceoff clears the offside flags and any icing state
   S.phase = 'faceoff'; S.phaseT = 0; S.faceSpot = { x: fx, z: fz };
   const pk = S.puck; Object.assign(pk, { x: fx, z: fz, y: 0, vx: 0, vz: 0, vy: 0, owner: null, settle: 0, lock: 0, shot: null, inNet: 0 });
   for (const p of S.skaters) {
@@ -55123,7 +55537,7 @@ function dropPuck(S, input) {
   // the winner draws it back toward a defenceman
   const ang = (S.R() - 0.5) * 1.2;
   pk.vx = -d * 7 * Math.cos(ang); pk.vz = 7 * Math.sin(ang); pk.lock = 0.15; S.touch++;
-  pk.lastTouch = win; S.phase = 'play'; S.phaseT = 0;
+  pk.lastTouch = win; touched(pk, win); S.phase = 'play'; S.phaseT = 0;
   log(S, 'faceoff', { team: win.team });
 }
 
@@ -55135,9 +55549,23 @@ function bladeOf(p) {
   const tt = p.one ? p.one.t : p.ph * a.dur;
   const { stick, g } = poseAt(name, tt);
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
-  // contact point: the legacy blade (E0), so the poses.js visual fix leaves physics unchanged
-  const m = [(stick.H0[0] + stick.E0[0]) / 2, (stick.H0[1] + stick.E0[1]) / 2 - g, (stick.H0[2] + stick.E0[2]) / 2];
-  return { x: p.x + m[0] * c - m[2] * s, y: m[1], z: p.z + m[0] * s + m[2] * c };
+  // contact point (poses.contactOf): engine.blade legacy (default), planar, or reach (NHL 95 carry distance)
+  const m = contactOf(stick, g, p.bladeMode, p.isG);
+  return { x: p.x + m[0] * c - m[2] * s, y: m[1] - g, z: p.z + m[0] * s + m[2] * c };
+}
+// Rules-only touch record: every path that touches the puck calls this. It feeds src/rules.js only, so the
+// legacy fields (S.touch gates pickup retries, pk.lastTouch credits goals) keep their exact old behaviour.
+function touched(pk, p) { pk.touchN = (pk.touchN || 0) + 1; pk.toucher = p; }
+/** The DRAWN stick in world space for the sprite frame p is showing (poses.heldAt): top hand T, bottom hand
+ *  B, heel H, toe E, blade centre C; plus Cp, the true physics contact point now (= bladeOf). Visual only:
+ *  the physics never reads this. */
+function stickWorld(p) {
+  const name = p.one ? p.one.name : p.act, a = HOCKEY[name];
+  const tt = p.one ? p.one.t : p.ph * a.dur;
+  const h = heldAt(name, frameU(name, frameIndex(name, tt)));
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  const w = (v) => ({ x: p.x + v[0] * c - v[2] * s, y: v[1] - h.g, z: p.z + v[0] * s + v[2] * c });
+  return { T: w(h.T), B: h.B && w(h.B), H: w(h.H), E: w(h.E), C: w(h.C), Cp: bladeOf(p) };
 }
 const start = (p, name) => { p.one = { name, t: 0, fired: false }; };
 const busy = (p) => p.down > 0 || (p.one && !['hCheck', 'hBrake'].includes(p.one.name));
@@ -55165,9 +55593,14 @@ function step(S, input = {}) {
   for (const p of S.skaters) move(S, p, dt);
   collide(S);
   if (live || S.phase === 'whistle') puckStep(S, dt);
+  if (S.phase === 'play' && S.rules && !S.mode.shootout && !S.mode.lab) {
+    const w = rulesStep(S);
+    if (w) ruleWhistle(S, w);
+  }
   if (live && !S.mode.shootout && !S.mode.lab) {
-    tickPenalties(S, dt);
-    S.clock -= dt;
+    const rate = S.engine.clockRate;      // game seconds per physics second (legacy 1; NHL 95 measured 2.43)
+    tickPenalties(S, dt * rate);
+    S.clock -= dt * rate;
     if (S.clock <= 0) { S.clock = 0; endPeriod(S); }
   }
   if (S.mode.shootout || S.shootout) shootoutStep(S);
@@ -55181,6 +55614,20 @@ function step(S, input = {}) {
 function userIntent(S, p, inp) {
   const it = { mx: inp.x || 0, mz: inp.z || 0 };
   const own = S.puck.owner === p;
+  if (S.engine.feel === 'nhl95') {
+    // NHL 95: SHOOT starts the wind-up on press and fires on release; the stick at release aims it
+    it.aim = { x: inp.x || 0, z: inp.z || 0 };
+    if (inp.burst) it.burst = true;
+    if (own) {
+      if (inp.pass) it.pass = choosePassTarget(S, p, inp.x, inp.z);
+      if (inp.shootDown) it.windup = true;
+    } else {
+      if (inp.pass) it.switch = true;
+      if (inp.shootDown) it.check = true;
+    }
+    if (inp.shootUp) it.shootRelease = true;
+    return it;
+  }
   if (own) {
     if (inp.pass) it.pass = choosePassTarget(S, p, inp.x, inp.z);
     if (inp.shootUp) it.shoot = inp.held > 0.25 ? 'slap' : 'wrist';
@@ -55195,23 +55642,29 @@ function userIntent(S, p, inp) {
 // ---------------------------------------------------------------- actions
 function actions(S, p) {
   const it = p.intent, pk = S.puck;
+  if (!it) return;   // a skater added during this step (a penalty substitute) acts from the next step's intents
+  if (p.one) { if (p.one.wind) windStep(S, p, it); else p.one.t += DT; }
   if (p.one) {
     const a = HOCKEY[p.one.name];
-    p.one.t += DT;
-    if ((p.one.name === 'hShoot' || p.one.name === 'hSlap') && !p.one.fired && p.one.t >= a.dur * a.release && pk.owner === p) { p.one.fired = true; releaseShot(S, p, p.one.name === 'hSlap' ? 'slap' : 'wrist'); }
+    if ((p.one.name === 'hShoot' || p.one.name === 'hSlap') && !p.one.fired && p.one.t >= a.dur * a.release && pk.owner === p) { p.one.fired = true; releaseShot(S, p, p.one.name === 'hSlap' ? 'slap' : 'wrist', p.one.power); }
     if (p.one.name === 'hPass' && !p.one.fired && p.one.t >= a.dur * a.release && pk.owner === p) { p.one.fired = true; releasePass(S, p); }
     if (p.one.name === 'hCheck' && !p.one.fired && p.one.t >= a.dur * a.hit) { p.one.fired = true; checkHit(S, p); }
     if (p.one && p.one.t >= a.dur) { if (p.one.name === 'hFall') p.down = 0.5; p.one = null; }   // a penalty can clear p.one mid-check
   }
   if (p.benched) return;
   if (p.down > 0 && !p.one) p.down = Math.max(0, p.down - DT);
+  if (it.burst && S.engine.feel === 'nhl95' && !p.isG && p.down <= 0 && p.burstT <= 0 && p.energy >= FEEL95.burst.cost) {
+    p.burstT = FEEL95.burst.time; p.energy -= FEEL95.burst.cost; log(S, 'burst', { by: p.id });
+  }
   if (it.switch && p === S.user) { switchUser(S); return; }
   if (busy(p) || p.one) return;
   if (p.isG) return;
   if (pk.owner === p) {
-    if (it.shoot && p.cool <= 0) {
-      const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = pk.x - p.x, dz = pk.z - p.z;
-      p.hold = { f: dx * c + dz * s, r: -dx * s + dz * c }; p.aim = it.aim;
+    if (it.windup && p.cool <= 0) {
+      holdOnBlade(p, pk); p.aim = it.aim;
+      start(p, 'hShoot'); Object.assign(p.one, { wind: true, held: 0, up: !!it.shootRelease }); p.cool = 0.8;
+    } else if (it.shoot && p.cool <= 0) {
+      holdOnBlade(p, pk); p.aim = it.aim;
       start(p, it.shoot === 'slap' ? 'hSlap' : 'hShoot'); p.cool = 0.8;
     } else if (it.pass && p.cool <= 0) {
       p.passTo = it.pass; start(p, 'hPass'); p.cool = 0.4;
@@ -55224,10 +55677,37 @@ function actions(S, p) {
     else { start(p, 'hCheck'); p.one.closing = bestClosing(S, p); p.cool = 1.0; }
   }
   const sp = Math.hypot(p.vx, p.vz), ml = Math.hypot(it.mx, it.mz);
+  if (S.engine.feel === 'nhl95' && p.one) return;   // a shot just started: stick back aims low, it is not a hockey stop
   if (sp > 5 && ml > 0.5 && (p.vx * it.mx + p.vz * it.mz) / (sp * ml) < -0.6) start(p, 'hBrake');
 }
+// the puck stays where it is on the blade through the shooting animation
+function holdOnBlade(p, pk) {
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = pk.x - p.x, dz = pk.z - p.z;
+  p.hold = { f: dx * c + dz * s, r: -dx * s + dz * c };
+}
+// feel 'nhl95' wind-up, one step. Pressed: the wrist-shot animation runs to just before contact and waits.
+// Still held at tapMax: it becomes a slap-shot backswing that builds with the hold. Released (or held to
+// FEEL95.shot.auto): the swing finishes and the puck leaves a few frames later.
+function windStep(S, p, it) {
+  const SH = FEEL95.shot, o = p.one;
+  if (S.puck.owner !== p) { p.one = null; return; }   // lost the puck during the wind-up
+  o.held += DT;
+  // the stick at release aims the shot; letting go of the stick in the same instant as SHOOT keeps the aim
+  // it had (up to 0.1 s), so a player releasing both together does not get a neutral shot
+  const a0 = it.aim && Math.hypot(it.aim.x, it.aim.z) > 0.2;
+  o.neutral = a0 ? 0 : (o.neutral || 0) + DT;
+  if (it.aim && (a0 || o.neutral > 0.1)) p.aim = it.aim;
+  const up = o.up || it.shootRelease || o.held >= SH.auto;
+  if (o.name === 'hShoot' && o.held >= SH.tapMax && !up) o.name = 'hSlap';
+  const a = HOCKEY[o.name], top = a.dur * a.release - 0.05;
+  const power = Math.min(1, Math.max(0, (o.held - SH.tapMax) / (SH.full - SH.tapMax)));
+  if (o.name === 'hSlap') o.t = Math.min(top, top * (0.25 + 0.75 * power));   // the backswing grows with the power
+  else o.t = Math.min(top, o.t + DT);
+  if (up) { o.wind = false; o.t = top; o.power = o.name === 'hSlap' ? power : null; }
+}
 
-function releaseShot(S, p, kind) {
+function releaseShot(S, p, kind, power) {
+  if (S.engine.feel === 'nhl95') return releaseShot95(S, p, kind, power);
   const pk = S.puck, cfg = SHOT[kind], d = attackDir(S, p.team);
   const gx = d * RINK.goalX;
   // aim: stick side picks a corner; AI aims with a little error
@@ -55235,10 +55715,34 @@ function releaseShot(S, p, kind) {
   const tz = az + (S.R() - 0.5) * cfg.spread * 2;
   const ty = cfg.lift[0] + S.R() * (cfg.lift[1] - cfg.lift[0]);
   const dx = gx - pk.x, dz = tz - pk.z, L = Math.hypot(dx, dz);
-  pk.owner = null; pk.vx = dx / L * cfg.speed; pk.vz = dz / L * cfg.speed; pk.vy = ty; pk.lock = 0.12; pk.lastTouch = p; S.touch++;
+  pk.owner = null; pk.vx = dx / L * cfg.speed; pk.vz = dz / L * cfg.speed; pk.vy = ty; pk.lock = 0.12; pk.lastTouch = p; S.touch++; touched(pk, p);
   pk.shot = { by: p, team: p.team, kind, from: { x: pk.x, z: pk.z }, t: S.t, resolved: {} };
   S.stats[p.team].shots++;
   log(S, 'shot', { team: p.team, kind, speed: cfg.speed, from: [+pk.x.toFixed(2), +pk.z.toFixed(2)] });
+  S.debug.marks.push({ x: pk.x, z: pk.z, kind: 'shot', t: S.t });
+}
+// feel 'nhl95': the user's stick aims (sideways = how far toward a post, toward the net = high, back = low);
+// the AI picks a side and a height. Slap speed comes from the hold. The puck is lofted so that it reaches
+// the goal line at the chosen height, with a small error.
+function releaseShot95(S, p, kind, power) {
+  const SH = FEEL95.shot, pk = S.puck, d = attackDir(S, p.team), gx = d * RINK.goalX, R = S.R;
+  let lat, hi;
+  if (p.aim) { lat = Math.max(-1, Math.min(1, p.aim.z)); const fwd = p.aim.x * d; hi = fwd > 0.35 ? 2 : fwd < -0.35 ? 0 : 1; }
+  else { lat = (R() < 0.5 ? -1 : 1) * (0.3 + R() * 0.7); hi = Math.floor(R() * 3); }
+  if (power == null) power = kind === 'slap' ? 0.4 + R() * 0.6 : 0;
+  const speed = kind === 'slap' ? SH.slapMin + (SH.slapMax - SH.slapMin) * power : SH.wristSpeed;
+  const far = Math.max(1, Math.hypot(gx - pk.x, pk.z) / FEEL95.errNear) * (p.aim ? 1 : FEEL95.aiErr);
+  const tz = lat * SH.aimZ + (R() - 0.5) * 2 * SH.errZ[kind] * far;
+  const ty = Math.max(0.03, SH.heights[hi] + (R() - 0.5) * 2 * SH.errY[kind] * far);
+  const dx = gx - pk.x, dz = tz - pk.z, L = Math.hypot(dx, dz) || 1e-3;
+  // flight time to the goal line, floored: a shot from on or near the line would otherwise ask for an
+  // unbounded lift (ty / T with T -> 0; one went 2 km up). Lift capped at 9 m/s.
+  const T = Math.max(L / speed, 0.15);
+  pk.owner = null; pk.vx = dx / L * speed; pk.vz = dz / L * speed; pk.y = 0; pk.vy = Math.min(9, ty / T + PUCK.gravity * T / 2);
+  pk.lock = 0.12; pk.lastTouch = p; S.touch++; touched(pk, p);
+  pk.shot = { by: p, team: p.team, kind, from: { x: pk.x, z: pk.z }, t: S.t, resolved: {} };
+  S.stats[p.team].shots++;
+  log(S, 'shot', { team: p.team, kind, speed: +speed.toFixed(1), from: [+pk.x.toFixed(2), +pk.z.toFixed(2)], aim: [+tz.toFixed(2), +ty.toFixed(2)] });
   S.debug.marks.push({ x: pk.x, z: pk.z, kind: 'shot', t: S.t });
 }
 function releasePass(S, p) {
@@ -55246,7 +55750,7 @@ function releasePass(S, p) {
   if (!q) return;
   const d = dist(p, q), speed = Math.max(SHOT.pass.min, Math.min(SHOT.pass.max, 8 + d * 0.55));
   const lp = leadPass(pk, { x: q.x + Math.cos(q.yaw) * 0.9, z: q.z + Math.sin(q.yaw) * 0.9, vx: q.vx, vz: q.vz }, speed) || { vx: (q.x - pk.x) / d * speed, vz: (q.z - pk.z) / d * speed };
-  pk.owner = null; pk.vx = lp.vx; pk.vz = lp.vz; pk.vy = 0; pk.lock = 0.1; pk.lastTouch = p; pk.pass = { from: p, to: q, team: p.team }; pk.shot = null; S.touch++;
+  pk.owner = null; pk.vx = lp.vx; pk.vz = lp.vz; pk.vy = 0; pk.lock = 0.1; pk.lastTouch = p; pk.pass = { from: p, to: q, team: p.team }; pk.shot = null; S.touch++; touched(pk, p);
   S.stats[p.team].passes++;
   log(S, 'pass', { team: p.team, from: p.id, to: q.id, speed: +speed.toFixed(1) });
 }
@@ -55264,13 +55768,13 @@ function checkHit(S, p) {
   const closing = Math.max((p.vx - best.vx) * nx + (p.vz - best.vz) * nz, (p.one && p.one.closing) || 0);
   log(S, 'check', { by: p.id, on: best.id, closing: +closing.toFixed(2) });
   const hadPuck = S.puck.owner === best || dist(S.puck, best) < 2.5;
-  if (closing > SKATE.checkMinSpeed) {
+  if (closing > (S.engine.feel === 'nhl95' ? FEEL95.checkMinSpeed : SKATE.checkMinSpeed)) {
     // momentum goes into the hit: the target is knocked along the line of contact
     best.vx = best.vx * 0.3 + nx * closing * 0.8; best.vz = best.vz * 0.3 + nz * closing * 0.8;
     p.vx *= 0.5; p.vz *= 0.5;
     start(best, 'hFall'); best.down = 1;
     const pk = S.puck;
-    if (pk.owner === best) { pk.owner = null; pk.vx = best.vx + nx * 2; pk.vz = best.vz + nz * 2; pk.lock = 0.25; S.touch++; }
+    if (pk.owner === best) { pk.owner = null; pk.vx = best.vx + nx * 2; pk.vz = best.vz + nz * 2; pk.lock = 0.25; S.touch++; touched(pk, best); }
     S.stats[p.team].hits++;
     S.debug.marks.push({ x: best.x, z: best.z, kind: 'hit', t: S.t });
     if (S.penaltiesOn) judgeHit(S, p, best, nx, nz, closing, hadPuck);
@@ -55292,7 +55796,7 @@ function poke(S, p, carrier) {
   p.cool = 0.7;
   if (!ok) { if (S.penaltiesOn && S.R() < PENALTY.chance.hooking) callPenalty(S, p, 'hooking'); return; }
   const dx = pk.x - p.x, dz = pk.z - p.z, d = Math.hypot(dx, dz) || 1;
-  pk.owner = null; pk.vx = carrier.vx * 0.5 + dx / d * 4 + (S.R() - 0.5) * 3; pk.vz = carrier.vz * 0.5 + dz / d * 4 + (S.R() - 0.5) * 3; pk.lock = 0.2; S.touch++;
+  pk.owner = null; pk.vx = carrier.vx * 0.5 + dx / d * 4 + (S.R() - 0.5) * 3; pk.vz = carrier.vz * 0.5 + dz / d * 4 + (S.R() - 0.5) * 3; pk.lock = 0.2; S.touch++; touched(pk, p);   // the poker touched it
 }
 function switchUser(S) {
   const pk = S.puck;
@@ -55309,7 +55813,11 @@ function move(S, p, dt) {
   const ml = Math.hypot(wx, wz);
   const sp = Math.hypot(p.vx, p.vz);
   const carrying = S.puck.owner === p;
-  const top = SKATE.max * (carrying ? SKATE.carryFactor : 1) * Math.min(1, ml);
+  const F = S.engine.skating === 'rated' ? skateFactors(p.r) : NO_SKATE;   // M2
+  const f95 = S.engine.feel === 'nhl95', B = FEEL95.burst;
+  if (f95) { p.energy = Math.min(1, p.energy + B.regen * dt); p.burstT = Math.max(0, p.burstT - dt); }
+  const boost = f95 && p.burstT > 0, accel = SKATE.accel * F.accel * (boost ? B.accel : 1);
+  const top = SKATE.max * F.top * (boost ? B.top : 1) * (carrying ? SKATE.carryFactor : 1) * Math.min(1, ml);
   const braking = p.one && p.one.name === 'hBrake';
   const shooting = p.one && (p.one.name === 'hShoot' || p.one.name === 'hSlap');
   let ax = 0, az = 0;
@@ -55324,15 +55832,15 @@ function move(S, p, dt) {
       // split into along-track and lateral parts with separate limits (edges give lateral grip)
       const ux = p.vx / sp, uz = p.vz / sp;
       let al = dvx * ux + dvz * uz, la = -dvx * uz + dvz * ux;
-      const amax = (al > 0 ? SKATE.accel : SKATE.brake * 0.5) * (shooting ? 0.3 : 1) * dt, lmax = SKATE.lateral * dt;
+      const amax = (al > 0 ? accel : SKATE.brake * 0.5) * (shooting ? 0.3 : 1) * dt, lmax = SKATE.lateral * F.edges * dt;
       al = Math.max(-amax, Math.min(amax, al)); la = Math.max(-lmax, Math.min(lmax, la));
       ax = al * ux - la * uz; az = al * uz + la * ux;
     } else {
-      const dl = Math.hypot(dvx, dvz), a = SKATE.accel * dt;
+      const dl = Math.hypot(dvx, dvz), a = accel * dt;
       if (dl > a) { ax = dvx / dl * a; az = dvz / dl * a; } else { ax = dvx; az = dvz; }
     }
     p.vx += ax; p.vz += az;
-  } else if (sp > 0) { const k = Math.max(0, sp - SKATE.glide * dt) / sp; p.vx *= k; p.vz *= k; }
+  } else if (sp > 0) { const k = Math.max(0, sp - (f95 ? FEEL95.stopDecel : SKATE.glide) * dt) / sp; p.vx *= k; p.vz *= k; }
   p.x += p.vx * dt; p.z += p.vz * dt;
   boards(p, SKATE.bodyR, 0.2, 0.9);
   keepOutOfNets(p);
@@ -55340,7 +55848,7 @@ function move(S, p, dt) {
   if (sp2 > 0.6 && !braking) {
     const target = Math.atan2(p.vz, p.vx);
     const d = ((target - p.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    p.yaw += Math.sign(d) * Math.min(Math.abs(d), SKATE.turnRate / (1 + sp2 * 0.08) * dt);
+    p.yaw += Math.sign(d) * Math.min(Math.abs(d), SKATE.turnRate * F.turn / (1 + sp2 * 0.08) * dt);
   } else if (ml > 0.2 && !p.one) {
     const target = Math.atan2(wz, wx), d = ((target - p.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     p.yaw += Math.sign(d) * Math.min(Math.abs(d), 4 * dt);
@@ -55405,17 +55913,28 @@ function puckStep(S, dt) {
     const k = pk.settle > 0 ? Math.min(1, dt / pk.settle) : 0.6, c = Math.min(el * k, MAXC);
     if (el > 1e-6) { pk.x += ex / el * c; pk.z += ez / el * c; }
     pk.settle = Math.max(0, pk.settle - dt);
+    if (o.bladeMode === 'reach') boards(pk, PUCK.radius, 0, 1);   // the blade is further out: a carried puck stays inside the boards
     pk.y = 0; pk.vx = o.vx; pk.vz = o.vz; pk.vy = 0;
     return;
   }
   // goalie save attempts happen before the puck moves past them
   for (const g of S.skaters) if (g.isG && pk.shot && !pk.shot.resolved[g.id] && g.team !== pk.shot.team) trySave(S, g);
   const bodies = S.skaters.map((p) => (p.isG && pk.shot && pk.shot.resolved[p.id] === 'beat') || p === pk.lastTouch && pk.lock > 0 ? { x: 1e9, z: 1e9, r: 0 } : { x: p.x, z: p.z, vx: p.vx, vz: p.vz, r: p.isG ? GOALIE.body : PUCK.bodyR });
-  const ev = stepPuck(pk, dt, bodies);
+  const ev0 = stepPuck(pk, dt, bodies);
+  if (S.engine.feel === 'nhl95' && pk.inNet <= 0 && !ev0.some((e) => e.startsWith('goal:'))) {
+    // a body pushed a loose puck behind the goal line inside the net without it crossing the mouth: put it
+    // back on the line, where sticks can reach it (otherwise it sits in the net, no goal, out of reach)
+    for (const side of [1, -1]) {
+      const gx = side * RINK.goalX;
+      if ((pk.x - gx) * side > 0 && (pk.x - gx - side * RINK.netDepth) * side < 0 && Math.abs(pk.z) < RINK.mouth) { pk.x = gx - side * 0.08; pk.vx = -side * Math.abs(pk.vx) * 0.3; }
+    }
+  }
+  // rules games: touches in this step (a deflection) are recorded before a goal is decided; legacy keeps its order
+  const ev = S.rules ? [...ev0.filter((e) => !e.startsWith('goal:')), ...ev0.filter((e) => e.startsWith('goal:'))] : ev0;
   for (const e of ev) {
     if (e.startsWith('goal:')) return goal(S, +e.split(':')[1]);
     if (e === 'post' || e === 'crossbar') { log(S, e); S.debug.marks.push({ x: pk.x, z: pk.z, kind: 'post', t: S.t }); }
-    if (e.startsWith('body:')) { const b = S.skaters[+e.split(':')[1]]; pk.lastTouch = b; log(S, 'deflect', { off: b.id }); }
+    if (e.startsWith('body:')) { const b = S.skaters[+e.split(':')[1]]; pk.lastTouch = b; touched(pk, b); log(S, 'deflect', { off: b.id }); }
     if (e === 'board') log(S, 'board');
     if (e === 'net') log(S, 'net');
   }
@@ -55426,7 +55945,7 @@ function puckStep(S, dt) {
     for (const p of order) {
       if (p.down > 0 || busy(p) || (p.tried === S.touch && S.t - p.tryT < 0.35) || p.isG || p.benched) continue;
       const b = bladeOf(p), reach = PUCK.receiveReach + (pk.pass && pk.pass.to === p ? 0.35 : 0);
-      if (Math.hypot(b.x - pk.x, b.z - pk.z) > reach || pk.y > 0.6) continue;
+      if ((p.bladeMode === 'reach' ? stickSweepDist(p, b, pk) : Math.hypot(b.x - pk.x, b.z - pk.z)) > reach || pk.y > 0.6) continue;
       p.tried = S.touch; p.tryT = S.t;
       const rel = Math.hypot(pk.vx - p.vx, pk.vz - p.vz);
       const intended = pk.pass && pk.pass.to === p;
@@ -55434,14 +55953,22 @@ function puckStep(S, dt) {
       if (S.R() < chance) { take(S, p); break; }
       else if (rel > 6) {          // touched but not controlled: a tip that changes its line
         const a = (S.R() - 0.5) * 0.8, c = Math.cos(a), s = Math.sin(a), vx = pk.vx * 0.7, vz = pk.vz * 0.7;
-        pk.vx = vx * c - vz * s; pk.vz = vx * s + vz * c; pk.lastTouch = p; S.touch++; log(S, 'tip', { by: p.id });
+        pk.vx = vx * c - vz * s; pk.vz = vx * s + vz * c; pk.lastTouch = p; S.touch++; touched(pk, p); log(S, 'tip', { by: p.id });
       }
     }
   }
 }
+// blade 'reach': the stick covers the line from just in front of the skates (0.35 m) out to the blade, so a
+// puck between his feet and his blade is reachable (with the blade 1.2 m out, measuring to the blade alone
+// left a dead zone near the body: two skaters stood 0.4 m from a corner puck for 94 s)
+function stickSweepDist(p, b, pk) {
+  const ax = p.x + Math.cos(p.yaw) * 0.35, az = p.z + Math.sin(p.yaw) * 0.35, dx = b.x - ax, dz = b.z - az, L2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((pk.x - ax) * dx + (pk.z - az) * dz) / L2));
+  return Math.hypot(pk.x - (ax + dx * t), pk.z - (az + dz * t));
+}
 function take(S, p) {
   const pk = S.puck, was = pk.pass;
-  pk.owner = p; pk.settle = PUCK.settle; pk.shot = null; pk.lastTouch = p;
+  pk.owner = p; pk.settle = PUCK.settle; pk.shot = null; pk.lastTouch = p; touched(pk, p);
   if (was) {
     if (was.team === p.team) { S.stats[p.team].passesDone++; log(S, 'reception', { by: p.id }); }
     else { S.stats[p.team].intercepts++; log(S, 'interception', { by: p.id }); }
@@ -55457,8 +55984,16 @@ function trySave(S, g) {
   if (along < 0 || along > sp * 0.05 + 0.6) return;         // only when it's about to reach him
   const lat = Math.abs(-rx * uz + rz * ux);
   const flight = dist(sh.from, g) / sp;                      // reaction time he had
-  const cover = GOALIE.body + GOALIE.reach * Math.min(1, flight / GOALIE.react) - (pk.y > 1.0 ? 0.15 : 0);
-  const saved = lat < cover * (0.7 + S.R() * 0.5);
+  let cover;
+  if (S.engine.feel === 'nhl95') {
+    // pads low, body in the middle, glove and blocker high; a puck over the bar is left alone
+    if (pk.y > RINK.crossbar + 0.1) { sh.resolved[g.id] = 'beat'; return; }
+    // after reacting he moves a pad, glove or blocker at limb m/s, up to that zone's reach: a faster shot gives him less
+    const G9 = FEEL95.goalie, z = pk.y < 0.35 ? G9.low : pk.y < 0.8 ? G9.mid : G9.high;
+    cover = z.body + Math.min(z.reach, Math.max(G9.minReach, (flight - G9.react) * G9.limb));
+  } else cover = GOALIE.body + GOALIE.reach * Math.min(1, flight / GOALIE.react) - (pk.y > 1.0 ? 0.15 : 0);
+  const saved = S.engine.feel === 'nhl95' ? S.R() < 1 / (1 + Math.exp((lat - cover) / FEEL95.goalie.soft)) : lat < cover * (0.7 + S.R() * 0.5);
+  if (S.debugSave) S.debugSave.push({ lat, cover, y: pk.y, flight, saved, fromD: dist(sh.from, { x: attackDir(S, sh.team) * RINK.goalX, z: 0 }), goalieSet: Math.hypot(g.vx, g.vz) });   // calibration scripts only
   sh.resolved[g.id] = saved ? 'save' : 'beat';
   if (!saved) return;
   S.stats[g.team].saves++;
@@ -55472,11 +56007,20 @@ function trySave(S, g) {
     const d = attackDir(S, g.team), a = (S.R() - 0.5) * 2.2;
     const out = sp * (0.25 + S.R() * 0.2);
     pk.vx = d * Math.cos(a) * out; pk.vz = Math.sin(a) * out; pk.vy = high ? 1.5 : 0; pk.x = g.x + d * 0.5; pk.z = g.z + Math.sin(a) * 0.3;
-    pk.lock = 0.1; pk.lastTouch = g; S.touch++; pk.shot.resolved[g.id] = 'save';
+    pk.lock = 0.1; pk.lastTouch = g; S.touch++; touched(pk, g); pk.shot.resolved[g.id] = 'save';
     log(S, 'save', { by: g.id, kind: 'rebound' }); S.debug.marks.push({ x: pk.x, z: pk.z, kind: 'save', t: S.t });
   }
 }
+function ruleWhistle(S, w) {
+  S.phase = 'whistle'; S.phaseT = 0; S.banner = `${TEAMS[w.team].short} ${w.kind.toUpperCase()}`; S.whistleFor = { kind: w.kind, team: w.team }; log(S, w.kind, { team: w.team });
+}
 function goal(S, end) {
+  // rules games: no goal during a stoppage, and an illegal touch on the same step (offside) stops play first
+  if (S.rules && !S.mode.shootout && !S.mode.lab) {
+    if (S.phase !== 'play') return;
+    const w = rulesStep(S);
+    if (w) return ruleWhistle(S, w);
+  }
   // a goal in the +x net counts for whoever attacks +x this period
   const team = attackDir(S, 0) === end ? 0 : 1;
   S.score[team]++; S.stats[team].goals++;
@@ -55497,6 +56041,8 @@ function afterWhistle(S) {
     if (S.nextMode) { const m = MODES[S.nextMode]; S.mode = m; S.modeKey = S.nextMode; S.nextMode = null; if (!m.keepBox) clearBox(S, 'format-change'); if (m.shootout) return startShootout(S); if (!m.keepBox) setLineups(S, m.skaters, m.goalies); S.clock = m.periodSec; }
     return faceoffAt(S, 0, 0);
   }
+  if (w.kind === 'offside') { const d = attackDir(S, w.team); return faceoffAt(S, -d * RINK.nzDotX, (S.R() < 0.5 ? 1 : -1) * RINK.dotZ); }
+  if (w.kind === 'icing') { const d = attackDir(S, w.team); return faceoffAt(S, -d * RINK.dotX, (S.R() < 0.5 ? 1 : -1) * RINK.dotZ); }
   if (w.kind === 'freeze') { const side = Math.sign(w.x) || 1; return faceoffAt(S, side * RINK.dotX, (S.R() < 0.5 ? 1 : -1) * RINK.dotZ); }
   if (w.kind === 'penalty') { const side = -attackDir(S, w.team); return faceoffAt(S, side * RINK.dotX, (S.R() < 0.5 ? 1 : -1) * RINK.dotZ); }
   faceoffAt(S, 0, 0);
@@ -55610,7 +56156,7 @@ function animOf(p) {
   return { name: p.act, t: p.ph * HOCKEY[p.act].dur };
 }
 
-return { attackDir, choosePassTarget, laneOpen, createGame, addSkater, setLineups, bladeOf, step, switchUser, strengthOf, callPenalty, animOf, DT, TEAMS, penaltySeconds };
+return { attackDir, choosePassTarget, laneOpen, createGame, addSkater, setLineups, bladeOf, stickWorld, step, switchUser, strengthOf, callPenalty, animOf, DT, TEAMS, penaltySeconds };
 })();
 __m.scenarios = (() => {
 // Puck lab: repeatable scenarios with measured pass/fail checks. The node test
@@ -55742,13 +56288,16 @@ const THREE = __m.three;
 const { StackRenderer, bakeAll } = __m.stackr;
 const { RINK } = __m.config;
 const { HOCKEY, HOCKEY_KEYS } = __m.poses;
-const { animOf, TEAMS } = __m.sim;
+const { animOf, TEAMS, stickWorld } = __m.sim;
 
 const KITS = [
   { jersey: '#1f4fa8', trim: '#f3f5f8', number: '#f3f5f8', pants: '#16213a', pantStripe: '#f3f5f8', helmet: '#1f4fa8', helmetStripe: '#f3f5f8', mask: '#c9d1d8', sock: '#1f4fa8', sockStripe: '#f3f5f8', glove: '#16213a', cleat: '#141414', belt: '#d8b57a' },
   { jersey: '#c8323a', trim: '#1d1d1f', number: '#fbefe0', pants: '#1d1d1f', pantStripe: '#c8323a', helmet: '#1d1d1f', helmetStripe: '#c8323a', mask: '#c9d1d8', sock: '#c8323a', sockStripe: '#1d1d1f', glove: '#c8323a', cleat: '#141414', belt: '#d8b57a' },
 ];
-const PITCH = 58 * Math.PI / 180;
+// Camera pitch (degrees above the ice). 72 by default; 58 (the original) and 80 kept for comparison
+// with NHL 95 (debug menu). Pitch only moves the camera: positions, sizes and reach are untouched.
+const PITCHES = [58, 72, 80];
+const DEFAULT_PITCH = 72;
 
 function rinkTexture(ppm) {
   const { hx, hz, corner, goalX, blueX, mouth, crease, centreR, dotX, dotZ, nzDotX } = RINK, m = 1.5;
@@ -55834,6 +56383,29 @@ class Renderer {
     this.trail = new THREE.Line(this.trailGeo, new THREE.LineBasicMaterial({ color: 0xff3d7f })); this.trail.frustumCulled = false; this.trail.visible = false; this.scene.add(this.trail);
     const mg = new THREE.RingGeometry(0.25, 0.34, 16); mg.rotateX(-Math.PI / 2);
     this.marks = new THREE.InstancedMesh(mg, new THREE.MeshBasicMaterial({ color: 0xffffff, depthWrite: false }), 40); this.marks.frustumCulled = false; this.marks.visible = false; this.scene.add(this.marks);
+    // sticks: drawn per frame in world space (sim.stickWorld: a rigid stick in both of the sprite's hands,
+    // blade on the physics contact point), not baked into the sprite, and depth-tested against the sprite
+    // layers so they pass in front of / behind the body.
+    // Shaft and blade at real length and position; cross-sections slightly thick so they read on a phone.
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    this.shafts = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: 0xc9a36a }), 16); this.shafts.frustumCulled = false; this.scene.add(this.shafts);
+    this.blades = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: 0x16181b }), 16); this.blades.frustumCulled = false; this.scene.add(this.blades);
+    this.STICK = { shaft: 0.045, blade: [0.03, 0.07] };
+    // contact debugging: top hand (white), heel (orange), toe (cyan), physics contact point (magenta) and
+    // its spot on the ice
+    const sph = new THREE.SphereGeometry(0.045, 10, 8);
+    this.pts = new THREE.InstancedMesh(sph, new THREE.MeshBasicMaterial({ depthTest: false }), 64); this.pts.renderOrder = 5; this.pts.frustumCulled = false; this.pts.visible = false; this.scene.add(this.pts);
+    const cg = new THREE.RingGeometry(0.09, 0.13, 20); cg.rotateX(-Math.PI / 2);
+    this.contactRing = new THREE.InstancedMesh(cg, new THREE.MeshBasicMaterial({ color: 0xff2bd6, depthWrite: false }), 16); this.contactRing.frustumCulled = false; this.contactRing.visible = false; this.scene.add(this.contactRing);
+    this.contacts = false;
+    this.pitchDeg = DEFAULT_PITCH;
+    // Visual exaggeration (art direction, NHL 95-style readability). Rendering only: the simulation
+    // never sees these. scale: sprite + stick drawn this many times true size around the player's true
+    // position (feet). stick: shaft/blade cross-section multiplier (length and position untouched).
+    this.look = { scale: 1, stick: 1 };
+    const tg = new THREE.RingGeometry(0.05, 0.08, 16); tg.rotateX(-Math.PI / 2);
+    this.trueRing = new THREE.InstancedMesh(tg, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }), 16); this.trueRing.renderOrder = 6; this.trueRing.frustumCulled = false; this.trueRing.visible = false; this.scene.add(this.trueRing);
+    this.v3 = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 300);
     this.view = { w: 19, fx: 0, fz: 0 };
     this.tmp = new THREE.Matrix4(); this.col = new THREE.Color();
@@ -55844,12 +56416,25 @@ class Renderer {
     };
   }
   resize(w, h) { this.r.setSize(w, h, false); this.aspect = w / h; }
+  setPitch(deg) { this.pitchDeg = deg; }
+  /** Segment a->b as an oriented box: length along a->b, `up` kept vertical where possible. */
+  segment(mesh, i, a, b, w, h) {
+    const [A, B, F, U] = this.v3; A.set(a.x, a.y, a.z); B.set(b.x, b.y, b.z);
+    F.subVectors(B, A); const len = F.length() || 1e-6; F.divideScalar(len);
+    U.set(0, 1, 0); if (Math.abs(F.dot(U)) > 0.98) U.set(1, 0, 0);
+    const R = new THREE.Vector3().crossVectors(U, F).normalize(); U.crossVectors(F, R).normalize();
+    this.tmp.makeBasis(R, U, F); this.tmp.scale(new THREE.Vector3(w, h, len)); this.tmp.setPosition((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
+    mesh.setMatrixAt(i, this.tmp);
+  }
   draw(S, dt, debug) {
     const t0 = performance.now();
+    const PITCH = this.pitchDeg * Math.PI / 180;
     const pk = S.puck, skaters = S.skaters.filter((p) => !p.benched);
-    // camera leads the puck a little in the direction it moves
-    const lx = pk.x + pk.vx * 0.25, lz = pk.z + pk.vz * 0.1;
-    const k = 1 - Math.exp(-dt * 5);
+    // camera leads the puck a little in the direction it moves (S.focus overrides, for the Player Lab)
+    const fp = S.focus || pk;
+    const lx = fp.x + (fp.vx || 0) * 0.25, lz = fp.z + (fp.vz || 0) * 0.1;
+    const k = S.focus ? 1 : 1 - Math.exp(-dt * 5);
+    this.view.w = S.viewW || 19;   // the Player Lab's zoom; a game always gets the normal view back
     this.view.fx += (lx - this.view.fx) * k; this.view.fz += (lz - this.view.fz) * k;
     const hw = this.view.w / 2, hh = hw / this.aspect;           // hw across (z), hh up the screen
     const visX = hh / Math.sin(PITCH);
@@ -55859,13 +56444,52 @@ class Renderer {
     // look along +x so the rink runs up the screen and +z is to the right
     this.cam.position.set(fx - Math.cos(PITCH) * 80, Math.sin(PITCH) * 80, fz); this.cam.up.set(0, 1, 0); this.cam.lookAt(fx, 0, fz); this.cam.updateMatrixWorld();
     this.sr.update(skaters.map((p) => ({ x: p.x, z: p.z, yaw: p.yaw, frame: this.frameOf(p), team: p.team, skin: p.skin, number: p.number })));
-    skaters.forEach((p, i) => { this.tmp.makeTranslation(p.x, 0.01, p.z); this.shadows.setMatrixAt(i, this.tmp); });
+    const sc = this.look.scale;
+    this.sr.material.uniforms.uScale.value = sc;
+    skaters.forEach((p, i) => { this.tmp.makeTranslation(p.x, 0.01, p.z); this.tmp.scale(new THREE.Vector3(sc, 1, sc)); this.shadows.setMatrixAt(i, this.tmp); });
     this.shadows.count = skaters.length; this.shadows.instanceMatrix.needsUpdate = true;
+    // sticks, from the physics stick of each player at its current animation time, drawn in the same
+    // visual frame as his sprite (dilated by `scale` about his true position) so hands and stick line up
+    const dil = (p, q) => ({ x: p.x + sc * (q.x - p.x), y: sc * q.y, z: p.z + sc * (q.z - p.z) });
+    const phys = skaters.map((p) => stickWorld(p));
+    const st = phys.map((s, i) => { const p = skaters[i]; return { T: dil(p, s.T), H: dil(p, s.H), E: dil(p, s.E), C: dil(p, s.C) }; });
+    const SK = this.STICK, kt = this.look.stick;
+    st.forEach((s, i) => { this.segment(this.shafts, i, s.T, s.H, SK.shaft * kt, SK.shaft * kt); this.segment(this.blades, i, s.H, s.E, SK.blade[0] * kt, SK.blade[1] * kt); });
+    this.shafts.count = this.blades.count = st.length;
+    this.shafts.instanceMatrix.needsUpdate = this.blades.instanceMatrix.needsUpdate = true;
+    this.pts.visible = this.contactRing.visible = this.trueRing.visible = this.contacts;
+    if (this.contacts) {
+      const cols = [0xffffff, 0xff9a2b, 0x2be3ff, 0xff2bd6]; let n = 0;
+      st.forEach((s, i) => {
+        [s.T, s.H, s.E, s.C].forEach((q, j) => { this.tmp.makeTranslation(q.x, q.y, q.z); this.pts.setMatrixAt(n, this.tmp); this.pts.setColorAt(n, this.col.set(cols[j])); n++; });
+        this.tmp.makeTranslation(s.C.x, 0.018, s.C.z); this.contactRing.setMatrixAt(i, this.tmp);
+        this.tmp.makeTranslation(phys[i].Cp.x, 0.02, phys[i].Cp.z); this.trueRing.setMatrixAt(i, this.tmp);   // the TRUE physics contact
+      });
+      this.pts.count = n; this.pts.instanceMatrix.needsUpdate = true; if (this.pts.instanceColor) this.pts.instanceColor.needsUpdate = true;
+      this.contactRing.count = this.trueRing.count = st.length; this.contactRing.instanceMatrix.needsUpdate = this.trueRing.instanceMatrix.needsUpdate = true;
+    }
+    this.puck.visible = this.puckShadow.visible = !S.hidePuck;
+    // puck in the same visual frame: on or near a player's stick it is drawn where his drawn blade is
+    // (offset dilated about him, weight 1 within 1.3 m of him or if he carries it), fading to the true
+    // position by 2.5 m. With scale 1 the drawn puck is exactly the physics puck.
+    this.vpk = { x: pk.x, y: pk.y, z: pk.z };
+    if (sc !== 1) {
+      let ox = 0, oz = 0, oy = 0, ws = 0;
+      for (const p of skaters) {
+        const r = Math.hypot(pk.x - p.x, pk.z - p.z);
+        const w = pk.owner === p ? 1 : Math.max(0, Math.min(1, (2.5 - r) / 1.2));
+        if (w <= 0) continue;
+        ox += w * (sc - 1) * (pk.x - p.x); oz += w * (sc - 1) * (pk.z - p.z); oy += w * (sc - 1) * pk.y; ws += w;
+      }
+      const n = Math.max(1, ws); this.vpk = { x: pk.x + ox / n, y: pk.y + oy / n, z: pk.z + oz / n };
+    }
     const u = S.user && !S.auto ? S.user : null;
     this.userRing.visible = !!u; if (u) this.userRing.position.set(u.x, 0.015, u.z);
+    this.userRing.scale.setScalar(this.look.scale); this.targetRing.scale.setScalar(this.look.scale);
     const tgt = pk.pass && pk.pass.to; this.targetRing.visible = !!tgt; if (tgt) this.targetRing.position.set(tgt.x, 0.016, tgt.z);
-    this.puck.position.set(pk.x, 0.03 + pk.y, pk.z); this.puckShadow.position.set(pk.x, 0.012, pk.z);
-    this.puckShadow.scale.setScalar(1 + pk.y * 0.6); this.puckShadow.material.opacity = 0.3 / (1 + pk.y);
+    const vp = this.vpk || pk;
+    this.puck.position.set(vp.x, 0.03 + vp.y, vp.z); this.puckShadow.position.set(vp.x, 0.012, vp.z);
+    this.puckShadow.scale.setScalar(1 + vp.y * 0.6); this.puckShadow.material.opacity = 0.3 / (1 + vp.y);
     // speed streak from the puck's real recent positions
     this.hist.push([pk.x, 0.03 + pk.y, pk.z]); if (this.hist.length > this.streakN) this.hist.shift();
     const fast = Math.hypot(pk.vx, pk.vz) > 12 && !pk.owner, sa = this.streakGeo.attributes.position.array;
@@ -55886,12 +56510,13 @@ class Renderer {
   }
 }
 
-return { Renderer, KITS };
+return { Renderer, KITS, PITCHES, DEFAULT_PITCH };
 })();
 __m.main = (() => {
-const { createGame, step, DT, TEAMS, switchUser } = __m.sim;
-const { MODES, RINK } = __m.config;
-const { Renderer } = __m.render;
+const { createGame, step, DT, TEAMS, switchUser, stickWorld } = __m.sim;
+const { MODES, RINK, FEEL95, PLAY_ENGINE } = __m.config;
+const { Renderer, DEFAULT_PITCH } = __m.render;
+const { HOCKEY } = __m.poses;
 const { SCENARIOS, RECORD } = __m.scenarios;
 
 const $ = (id) => document.getElementById(id);
@@ -55900,7 +56525,7 @@ addEventListener('error', (e) => showErr(e.message + (e.lineno ? ` (line ${e.lin
 addEventListener('unhandledrejection', (e) => showErr(String((e.reason && e.reason.message) || e.reason)));
 
 let R, S = null, paused = true, debug = false, replay = null, last = performance.now(), acc = 0;
-const input = { active: false, x: 0, z: 0, pass: false, shootDown: false, shootUp: false, held: 0, holding: false, lastTouch: -1e9 };
+const input = { active: false, x: 0, z: 0, pass: false, shootDown: false, shootUp: false, burst: false, held: 0, holding: false, lastTouch: -1e9 };
 
 async function boot() {
   if (!document.createElement('canvas').getContext('webgl2')) return showErr('this browser has no WebGL 2.');
@@ -55910,21 +56535,50 @@ async function boot() {
   const fit = () => { const r = $('ice').getBoundingClientRect(); R.resize(Math.max(1, r.width), Math.max(1, r.height)); };
   addEventListener('resize', fit); fit();
   $('load').hidden = true;
-  S = createGame('regulation', 'attract', { auto: true });   // attract mode behind the menu
+  S = createGame('regulation', 'attract', { auto: true, engine: PLAY_ENGINE });   // attract mode behind the menu
   wire();
   requestAnimationFrame(frame);
 }
 
 function start(mode) {
   replay = null;
-  const opts = { auto: false, penalties: $('penT').checked };
+  const opts = { auto: false, penalties: $('penT').checked, engine: PLAY_ENGINE };
   if (MODES[mode].periodOptions) opts.periodSec = Number($('perSel').value);
   S = createGame(mode, 'game-' + Date.now(), opts);
   paused = false; $('menu').hidden = true; $('lab').hidden = true; $('paused').hidden = true; $('hud').hidden = false; controls(true);
 }
 
+// ---------------------------------------------------------------- Player Lab
+// One skater at centre ice, drawn by the game renderer with the same stick geometry the physics uses.
+// Pick an action, facing, time and camera; contact points show where the physics touches the puck.
+const PL = { on: false, t: 0, yaw: 0 };
+const ROLE = { gStance: 'G', gButterfly: 'G', gGlove: 'G', gBlocker: 'G' };
+function labScene({ action, u, yawDeg, team = 0, puck = true, zoom = 4.5 }) {
+  const name = action === 'carry' ? 'hSkate' : action, a = HOCKEY[name];
+  const loop = !!a.loop, isG = ROLE[name] === 'G';
+  const p = { id: 0, team, role: isG ? 'G' : 'C', isG, x: 0, z: 0, vx: 0, vz: 0, yaw: yawDeg * Math.PI / 180, skin: 0.35, number: isG ? 31 : 9, benched: false,
+    act: loop ? name : 'hGlide', ph: loop ? u : 0, one: loop ? null : { name, t: u * a.dur } };
+  const st = stickWorld(p);
+  const withPuck = puck && ['carry', 'hPass', 'hShoot', 'hSlap'].includes(action);
+  return { skaters: [p], puck: { x: withPuck ? st.Cp.x : 50, y: 0, z: withPuck ? st.Cp.z : 0, vx: 0, vz: 0, owner: null }, hidePuck: !withPuck,
+    debug: { trails: [], marks: [] }, user: null, auto: true, focus: { x: 0, z: 0 }, viewW: zoom, stick: st, name, loop, dur: a.dur };
+}
+function labFrame(dt) {
+  const action = $('plAct').value, name = action === 'carry' ? 'hSkate' : action, a = HOCKEY[name];
+  if ($('plPlay').checked) { PL.t = (PL.t + dt / a.dur) % 1; $('plT').value = String(Math.round(PL.t * 1000)); }
+  PL.yaw = Number($('plYaw').value);
+  const sc = labScene({ action, u: PL.t, yawDeg: PL.yaw, team: $('plTeam').checked ? 1 : 0, puck: $('plPuck').checked, zoom: Number($('plZoom').value) / 10 });
+  R.draw(sc, dt, false);
+  const c = sc.stick.C, f = a.loop ? Math.floor(PL.t * a.frames) % a.frames : Math.round(PL.t * (a.frames - 1));
+  $('plabNow').textContent = `${name} t=${(PL.t * a.dur).toFixed(2)}s (sprite frame ${f + 1}/${a.frames}) · facing ${PL.yaw}° · blade contact ${c.y.toFixed(2)} m above the ice`;
+}
+function openPlab() {
+  controls(false); $('menu').hidden = true; $('lab').hidden = true; $('hud').hidden = true; $('plab').hidden = false; PL.on = true;
+}
+
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (PL.on && R) { labFrame(dt); requestAnimationFrame(frame); return; }
   if (replay) {
     replay.i = Math.min(replay.frames.length - 1, replay.i + Math.max(1, Math.round(dt / DT)));
     const f = replay.frames[replay.i];
@@ -55938,7 +56592,7 @@ function frame(now) {
       while (acc >= DT) {
         if (input.holding) input.held += DT;
         step(S, input);
-        input.pass = false; input.shootDown = false; input.shootUp = false;
+        input.pass = false; input.shootDown = false; input.shootUp = false; input.burst = false;
         acc -= DT;
       }
     } else if (S.auto) { acc += dt; while (acc >= DT) { step(S, {}); acc -= DT; } }
@@ -55964,10 +56618,13 @@ function hud() {
   $('man').textContent = man; $('man').hidden = !man;
   $('banner').textContent = S.banner || ''; $('banner').hidden = !S.banner;
   const has = S.puck.owner && S.puck.owner.team === S.userTeam;
-  $('bA').querySelector('span').textContent = has ? 'PASS' : 'SWITCH';
-  $('bB').querySelector('span').textContent = has ? 'SHOOT' : 'CHECK';
-  const ch = input.holding && has ? Math.min(1, input.held / 0.6) : 0;
+  $('bA').querySelector('.lbl').textContent = has ? 'PASS' : 'SWITCH';
+  $('bB').querySelector('.lbl').textContent = has ? 'SHOOT' : 'CHECK';
+  // the ring is the shot's power: empty for a wrist shot, full at a full-power slap shot
+  const SH = FEEL95.shot, ch = input.holding && has ? Math.min(1, Math.max(0, (input.held - SH.tapMax) / (SH.full - SH.tapMax))) : 0;
   $('bB').style.setProperty('--charge', String(ch));
+  const en = S.user ? S.user.energy : 1;
+  $('bC').style.setProperty('--charge', String(en)); $('bC').classList.toggle('low', en < FEEL95.burst.cost);
   $('again').hidden = !(S.phase === 'final' && !S.auto);
   if (debug) $('dbg').textContent = `${R.ms.toFixed(1)} ms · shots ${S.stats[0].shots}-${S.stats[1].shots} · saves ${S.stats[0].saves}-${S.stats[1].saves} · passes ${S.stats[0].passesDone}/${S.stats[0].passes} · hits ${S.stats[0].hits}-${S.stats[1].hits}`;
 }
@@ -55978,22 +56635,43 @@ function pause() {
   paused = true; controls(false);
   $('pausedScore').textContent = `${TEAMS[0].short} ${S.score[0]} – ${S.score[1]} ${TEAMS[1].short} · ${$('per').textContent} ${$('clock').textContent}`;
   $('paused').hidden = false;
+  $('pause').textContent = '▶ Play'; $('pause').setAttribute('aria-label', 'Play');
 }
 function resume() {
   if (!S || $('paused').hidden) return;
   $('paused').hidden = true; controls(true); last = performance.now(); acc = 0; paused = false;
+  $('pause').textContent = '❚❚ Pause'; $('pause').setAttribute('aria-label', 'Pause');
 }
 const controls = (on) => { $('stick').hidden = !on; document.querySelector('.acts').hidden = !on; };
 function wire() {
   controls(false);
   for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => start(b.dataset.mode);
-  $('pause').onclick = pause;
+  $('pause').onclick = () => ($('paused').hidden ? pause() : resume());   // one button: Pause / Play
   $('resume').onclick = resume;
-  $('quit').onclick = () => { $('paused').hidden = true; $('hud').hidden = true; $('menu').hidden = false; S.auto = true; };
+  $('quit').onclick = () => { $('paused').hidden = true; $('hud').hidden = true; $('menu').hidden = false; S.auto = true; $('pause').textContent = '❚❚ Pause'; };
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });   // switching apps on a phone pauses
   $('again').onclick = () => { $('again').hidden = true; paused = true; $('menu').hidden = false; S.auto = true; };
   $('dbgT').onchange = (e) => { debug = e.target.checked; $('dbg').hidden = !debug; };
   $('openLab').onclick = openLab;
+  $('openPlab').onclick = openPlab;
+  $('plabBack').onclick = () => { PL.on = false; $('plab').hidden = true; $('menu').hidden = false; };
+  $('plT').oninput = () => { $('plPlay').checked = false; PL.t = Number($('plT').value) / 1000; };
+  const turn = (d) => { $('plYaw').value = String((Number($('plYaw').value) + d + 360) % 360); };
+  $('plL').onclick = () => turn(-45); $('plR').onclick = () => turn(45);
+  // camera pitch and contact points: one setting, mirrored on the menu and in the Player Lab
+  const store = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const load = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const setPitch = (v) => { R.setPitch(v); for (const el of document.querySelectorAll('.pitchSel')) el.value = String(v); store('rink95.pitch', String(v)); };
+  const setContacts = (on) => { R.contacts = on; for (const el of document.querySelectorAll('.ctT')) el.checked = on; };
+  for (const el of document.querySelectorAll('.pitchSel')) el.onchange = () => setPitch(Number(el.value));
+  for (const el of document.querySelectorAll('.ctT')) el.onchange = () => setContacts(el.checked);
+  setPitch(Number(load('rink95.pitch')) || DEFAULT_PITCH);
+  // visual exaggeration (rendering only): player sprite scale and stick thickness, mirrored menus
+  const setLook = (k, cls, v) => { R.look[k] = v; for (const el of document.querySelectorAll(cls)) el.value = String(v); store('rink95.look.' + k, String(v)); };
+  for (const el of document.querySelectorAll('.lookScale')) el.onchange = () => setLook('scale', '.lookScale', Number(el.value));
+  for (const el of document.querySelectorAll('.lookStick')) el.onchange = () => setLook('stick', '.lookStick', Number(el.value));
+  setLook('scale', '.lookScale', Number(load('rink95.look.scale')) || 1); setLook('stick', '.lookStick', Number(load('rink95.look.stick')) || 1);
+  $('openPlab').addEventListener('click', () => setContacts(true));
   $('labBack').onclick = () => { replay = null; $('lab').hidden = true; $('menu').hidden = false; };
   // stick: screen up is +x on the ice, screen right is +z
   const pad = $('stick'), knob = $('knob'); let pid = null, cx = 0, cy = 0;
@@ -56010,11 +56688,12 @@ function wire() {
   pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
   const btn = (el, down, upf) => { el.addEventListener('pointerdown', (e) => { e.preventDefault(); input.lastTouch = performance.now(); down(); }); el.addEventListener('pointerup', (e) => { e.preventDefault(); upf && upf(); }); el.addEventListener('pointercancel', () => upf && upf()); };
   btn($('bA'), () => { input.pass = true; });
+  btn($('bC'), () => { input.burst = true; });
   btn($('bB'), () => { input.shootDown = true; input.holding = true; input.held = 0; }, () => { if (input.holding) { input.shootUp = true; input.holding = false; } });
   // keyboard: WASD or arrows, J = pass / switch, K = shoot (hold for slap) / check
   const keys = new Set();
   const kv = () => { let x = 0, z = 0; if (keys.has('w') || keys.has('arrowup')) x += 1; if (keys.has('s') || keys.has('arrowdown')) x -= 1; if (keys.has('d') || keys.has('arrowright')) z += 1; if (keys.has('a') || keys.has('arrowleft')) z -= 1; const l = Math.hypot(x, z); if (l) { input.x = x / l; input.z = z / l; input.lastTouch = performance.now(); } else if (pid === null) { input.x = input.z = 0; } };
-  addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); if (e.repeat) return; if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault(); keys.add(k); kv(); if (k === 'j') { input.pass = true; input.lastTouch = performance.now(); } if (k === 'k' || k === ' ') { input.shootDown = true; input.holding = true; input.held = 0; input.lastTouch = performance.now(); } if (k === 'escape' || k === 'p') { if (!$('paused').hidden) resume(); else pause(); } });
+  addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); if (e.repeat) return; if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault(); keys.add(k); kv(); if (k === 'j') { input.pass = true; input.lastTouch = performance.now(); } if (k === 'l' || k === 'shift') { input.burst = true; input.lastTouch = performance.now(); } if (k === 'k' || k === ' ') { input.shootDown = true; input.holding = true; input.held = 0; input.lastTouch = performance.now(); } if (k === 'escape' || k === 'p') { if (!$('paused').hidden) resume(); else pause(); } });
   addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k); kv(); if ((k === 'k' || k === ' ') && input.holding) { input.shootUp = true; input.holding = false; } });
 }
 
@@ -56041,9 +56720,9 @@ function openLab() {
   });
 }
 
-window.__hockey = { get S() { return S; }, get R() { return R; } };   // for automated playtests
+window.__hockey = { get S() { return S; }, get R() { return R; }, labScene };   // for automated playtests and the contact sheet
 boot().catch((e) => showErr(e.message));
 
-return {  };
+return { labScene };
 })();
 </script>

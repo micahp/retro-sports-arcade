@@ -59,6 +59,31 @@ export const PENALTY = {
 
 export const GOALIE = { lateral: 4.5, depthMin: 0.5, depthMax: 1.4, body: 0.3, reach: 0.34, react: 0.22, catchSpeed: 27 };
 
+// engine.feel = 'nhl95': controls and goalie modelled on NHL 95's input code (research/nhl95-reference-study,
+// genesis-src input95.asm / skate95.asm / control95.asm). 'legacy' (the default) leaves all of this unused.
+export const FEEL95 = {
+  stopDecel: 9,            // m/s^2 with the stick released: NHL 95 brakes on a neutral pad (dostop); legacy glides at 0.6
+  shot: {
+    tapMax: 0.25,          // SHOOT released before this is a wrist shot; held longer winds up a slap shot
+    full: 0.8,             // hold time for a full-power slap shot (NHL 95 builds power while the button is held)
+    auto: 1.2,             // a held slap shot fires by itself (NHL 95 auto-releases the wind-up)
+    wristSpeed: 26, slapMin: 28, slapMax: 38,
+    aimZ: 0.78,            // stick fully sideways aims this far from the middle of the mouth (half-width 0.914 m)
+    heights: [0.12, 0.55, 1.0],   // puck height at the goal line: stick back = low, neutral = mid, toward the net = high
+    errZ: { wrist: 0.12, slap: 0.22 }, errY: { wrist: 0.1, slap: 0.18 },
+  },
+  burst: { time: 0.6, top: 1.2, accel: 1.8, cost: 0.4, regen: 0.15 },   // speed burst (NHL 95's C button), costs energy
+  checkMinSpeed: 4.5,      // a body check needs real closing speed (legacy 3.2): skate or burst into him
+  // aim error grows with distance beyond errNear metres (a point shot misses the net more than a slot shot)
+  errNear: 8,
+  aiErr: 2.2,              // AI shooters' aim error, as a multiple of the player's (the AI has no stick to aim with)
+  // goalie: he reacts after `react` s, then moves a pad, glove or blocker at `limb` m/s, up to the zone's reach.
+  // cover = body + that reach (at least minReach: he is already square to the shooter); P(save) = 1 / (1 + exp((miss distance - cover) / soft)). Zones by puck height.
+  goalie: { react: 0.1, limb: 3.5, soft: 0.155, minReach: 0.19, low: { body: 0.492, reach: 0.4 }, mid: { body: 0.512, reach: 0.4 }, high: { body: 0.482, reach: 0.42 } },
+};
+// Engine the playable page uses (tests and calibration keep the legacy defaults unless they ask for this).
+export const PLAY_ENGINE = { feel: 'nhl95', skating: 'rated', roster: 'spread', blade: 'reach' };
+
 // Game formats. Roles listed per side; 'G' is the goalie.
 export const LINEUPS = {
   0: [],

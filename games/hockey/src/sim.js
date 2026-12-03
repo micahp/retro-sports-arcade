@@ -1,9 +1,9 @@
 // Hockey match: lineups, rules flow, possession, shots, passes, checks, goalies.
 // Deterministic: fixed 1/60 s steps, all randomness from the seeded rng.
 import { rng } from './rng.js';
-import { RINK, PUCK, SHOT, SKATE, GOALIE, LINEUPS, MODES, PENALTY } from './config.js';
+import { RINK, PUCK, SHOT, SKATE, GOALIE, LINEUPS, MODES, PENALTY, FEEL95 } from './config.js';
 import { makePuck, stepPuck, boards, leadPass } from './puck.js';
-import { HOCKEY, poseAt } from './poses.js';
+import { HOCKEY, poseAt, heldAt, frameIndex, frameU, contactOf } from './poses.js';
 import { aiIntent } from './ai.js';
 import { rosterRatings } from './ratings.js';
 import { skateFactors } from './skating.js';
@@ -30,7 +30,9 @@ export function createGame(modeKey = 'regulation', seed = 'rink-95', opts = {}) 
   // offsideLine: 'rink' (the drawn blue line, RINK.blueX) | 'ref82' (NHL 95's 82 units; kept only to attribute experiments)
   // offsideTol:  'nhl95' (NHL 95's flag / clear / whistle depths past the line) | 'none' (one threshold, the first version)
   // clockRate:   game seconds per physics second; physics stays at 60 Hz
-  const engine = { skating: 'legacy', cadence: 'legacy', roster: 'neutral', blade: 'legacy', rules: 'none', offsideLine: 'rink', offsideTol: 'nhl95', clockRate: 1, ...(opts.engine || {}) };
+  // feel: 'legacy' | 'nhl95' (config FEEL95: wind-up on press, aimed and lofted shots, stop on stick release,
+  //   speed burst, harder checks, height-aware goalie)
+  const engine = { skating: 'legacy', cadence: 'legacy', roster: 'neutral', blade: 'legacy', rules: 'none', offsideLine: 'rink', offsideTol: 'nhl95', clockRate: 1, feel: 'legacy', ...(opts.engine || {}) };
   const S = {
     engine, seedStr: String(seed),
     R: rng(seed), mode, modeKey, t: 0, period: 1, clock: periodSec || 0, periodSec, score: [0, 0],
@@ -49,7 +51,7 @@ export function createGame(modeKey = 'regulation', seed = 'rink-95', opts = {}) 
 function makeSkater(S, team, role) {
   const isG = role === 'G';
   return { id: S.skaters.length, team, role, isG, x: 0, z: 0, vx: 0, vz: 0, yaw: 0, act: isG ? 'gStance' : 'hGlide', ph: S.R(), one: null, down: 0, cool: 0,
-    number: NUMS[role] + (team ? 1 : 0), skin: S.R(), intent: null, tried: -1, charge: 0, hold: null,
+    number: NUMS[role] + (team ? 1 : 0), skin: S.R(), intent: null, tried: -1, charge: 0, hold: null, energy: 1, burstT: 0,
     bladeMode: S.engine ? S.engine.blade : 'legacy',
     r: rosterRatings(S.engine ? S.engine.roster : 'neutral', S.seedStr, team, role, isG) };
 }
@@ -104,14 +106,24 @@ export function bladeOf(p) {
   const tt = p.one ? p.one.t : p.ph * a.dur;
   const { stick, g } = poseAt(name, tt);
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
-  // contact point: the legacy blade (E0), so the poses.js visual fix leaves physics unchanged
-  const E = p.bladeMode === 'planar' ? stick.Ep0 : stick.E0;   // engine.blade: legacy (default) or planar
-  const m = [(stick.H0[0] + E[0]) / 2, (stick.H0[1] + E[1]) / 2 - g, (stick.H0[2] + E[2]) / 2];
-  return { x: p.x + m[0] * c - m[2] * s, y: m[1], z: p.z + m[0] * s + m[2] * c };
+  // contact point (poses.contactOf): engine.blade legacy (default), planar, or reach (NHL 95 carry distance)
+  const m = contactOf(stick, g, p.bladeMode, p.isG);
+  return { x: p.x + m[0] * c - m[2] * s, y: m[1] - g, z: p.z + m[0] * s + m[2] * c };
 }
 // Rules-only touch record: every path that touches the puck calls this. It feeds src/rules.js only, so the
 // legacy fields (S.touch gates pickup retries, pk.lastTouch credits goals) keep their exact old behaviour.
 function touched(pk, p) { pk.touchN = (pk.touchN || 0) + 1; pk.toucher = p; }
+/** The DRAWN stick in world space for the sprite frame p is showing (poses.heldAt): top hand T, bottom hand
+ *  B, heel H, toe E, blade centre C; plus Cp, the true physics contact point now (= bladeOf). Visual only:
+ *  the physics never reads this. */
+export function stickWorld(p) {
+  const name = p.one ? p.one.name : p.act, a = HOCKEY[name];
+  const tt = p.one ? p.one.t : p.ph * a.dur;
+  const h = heldAt(name, frameU(name, frameIndex(name, tt)));
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  const w = (v) => ({ x: p.x + v[0] * c - v[2] * s, y: v[1] - h.g, z: p.z + v[0] * s + v[2] * c });
+  return { T: w(h.T), B: h.B && w(h.B), H: w(h.H), E: w(h.E), C: w(h.C), Cp: bladeOf(p) };
+}
 const start = (p, name) => { p.one = { name, t: 0, fired: false }; };
 const busy = (p) => p.down > 0 || (p.one && !['hCheck', 'hBrake'].includes(p.one.name));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -159,6 +171,20 @@ export function step(S, input = {}) {
 function userIntent(S, p, inp) {
   const it = { mx: inp.x || 0, mz: inp.z || 0 };
   const own = S.puck.owner === p;
+  if (S.engine.feel === 'nhl95') {
+    // NHL 95: SHOOT starts the wind-up on press and fires on release; the stick at release aims it
+    it.aim = { x: inp.x || 0, z: inp.z || 0 };
+    if (inp.burst) it.burst = true;
+    if (own) {
+      if (inp.pass) it.pass = choosePassTarget(S, p, inp.x, inp.z);
+      if (inp.shootDown) it.windup = true;
+    } else {
+      if (inp.pass) it.switch = true;
+      if (inp.shootDown) it.check = true;
+    }
+    if (inp.shootUp) it.shootRelease = true;
+    return it;
+  }
   if (own) {
     if (inp.pass) it.pass = choosePassTarget(S, p, inp.x, inp.z);
     if (inp.shootUp) it.shoot = inp.held > 0.25 ? 'slap' : 'wrist';
@@ -174,23 +200,28 @@ function userIntent(S, p, inp) {
 function actions(S, p) {
   const it = p.intent, pk = S.puck;
   if (!it) return;   // a skater added during this step (a penalty substitute) acts from the next step's intents
+  if (p.one) { if (p.one.wind) windStep(S, p, it); else p.one.t += DT; }
   if (p.one) {
     const a = HOCKEY[p.one.name];
-    p.one.t += DT;
-    if ((p.one.name === 'hShoot' || p.one.name === 'hSlap') && !p.one.fired && p.one.t >= a.dur * a.release && pk.owner === p) { p.one.fired = true; releaseShot(S, p, p.one.name === 'hSlap' ? 'slap' : 'wrist'); }
+    if ((p.one.name === 'hShoot' || p.one.name === 'hSlap') && !p.one.fired && p.one.t >= a.dur * a.release && pk.owner === p) { p.one.fired = true; releaseShot(S, p, p.one.name === 'hSlap' ? 'slap' : 'wrist', p.one.power); }
     if (p.one.name === 'hPass' && !p.one.fired && p.one.t >= a.dur * a.release && pk.owner === p) { p.one.fired = true; releasePass(S, p); }
     if (p.one.name === 'hCheck' && !p.one.fired && p.one.t >= a.dur * a.hit) { p.one.fired = true; checkHit(S, p); }
     if (p.one && p.one.t >= a.dur) { if (p.one.name === 'hFall') p.down = 0.5; p.one = null; }   // a penalty can clear p.one mid-check
   }
   if (p.benched) return;
   if (p.down > 0 && !p.one) p.down = Math.max(0, p.down - DT);
+  if (it.burst && S.engine.feel === 'nhl95' && !p.isG && p.down <= 0 && p.burstT <= 0 && p.energy >= FEEL95.burst.cost) {
+    p.burstT = FEEL95.burst.time; p.energy -= FEEL95.burst.cost; log(S, 'burst', { by: p.id });
+  }
   if (it.switch && p === S.user) { switchUser(S); return; }
   if (busy(p) || p.one) return;
   if (p.isG) return;
   if (pk.owner === p) {
-    if (it.shoot && p.cool <= 0) {
-      const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = pk.x - p.x, dz = pk.z - p.z;
-      p.hold = { f: dx * c + dz * s, r: -dx * s + dz * c }; p.aim = it.aim;
+    if (it.windup && p.cool <= 0) {
+      holdOnBlade(p, pk); p.aim = it.aim;
+      start(p, 'hShoot'); Object.assign(p.one, { wind: true, held: 0, up: !!it.shootRelease }); p.cool = 0.8;
+    } else if (it.shoot && p.cool <= 0) {
+      holdOnBlade(p, pk); p.aim = it.aim;
       start(p, it.shoot === 'slap' ? 'hSlap' : 'hShoot'); p.cool = 0.8;
     } else if (it.pass && p.cool <= 0) {
       p.passTo = it.pass; start(p, 'hPass'); p.cool = 0.4;
@@ -203,10 +234,37 @@ function actions(S, p) {
     else { start(p, 'hCheck'); p.one.closing = bestClosing(S, p); p.cool = 1.0; }
   }
   const sp = Math.hypot(p.vx, p.vz), ml = Math.hypot(it.mx, it.mz);
+  if (S.engine.feel === 'nhl95' && p.one) return;   // a shot just started: stick back aims low, it is not a hockey stop
   if (sp > 5 && ml > 0.5 && (p.vx * it.mx + p.vz * it.mz) / (sp * ml) < -0.6) start(p, 'hBrake');
 }
+// the puck stays where it is on the blade through the shooting animation
+function holdOnBlade(p, pk) {
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = pk.x - p.x, dz = pk.z - p.z;
+  p.hold = { f: dx * c + dz * s, r: -dx * s + dz * c };
+}
+// feel 'nhl95' wind-up, one step. Pressed: the wrist-shot animation runs to just before contact and waits.
+// Still held at tapMax: it becomes a slap-shot backswing that builds with the hold. Released (or held to
+// FEEL95.shot.auto): the swing finishes and the puck leaves a few frames later.
+function windStep(S, p, it) {
+  const SH = FEEL95.shot, o = p.one;
+  if (S.puck.owner !== p) { p.one = null; return; }   // lost the puck during the wind-up
+  o.held += DT;
+  // the stick at release aims the shot; letting go of the stick in the same instant as SHOOT keeps the aim
+  // it had (up to 0.1 s), so a player releasing both together does not get a neutral shot
+  const a0 = it.aim && Math.hypot(it.aim.x, it.aim.z) > 0.2;
+  o.neutral = a0 ? 0 : (o.neutral || 0) + DT;
+  if (it.aim && (a0 || o.neutral > 0.1)) p.aim = it.aim;
+  const up = o.up || it.shootRelease || o.held >= SH.auto;
+  if (o.name === 'hShoot' && o.held >= SH.tapMax && !up) o.name = 'hSlap';
+  const a = HOCKEY[o.name], top = a.dur * a.release - 0.05;
+  const power = Math.min(1, Math.max(0, (o.held - SH.tapMax) / (SH.full - SH.tapMax)));
+  if (o.name === 'hSlap') o.t = Math.min(top, top * (0.25 + 0.75 * power));   // the backswing grows with the power
+  else o.t = Math.min(top, o.t + DT);
+  if (up) { o.wind = false; o.t = top; o.power = o.name === 'hSlap' ? power : null; }
+}
 
-function releaseShot(S, p, kind) {
+function releaseShot(S, p, kind, power) {
+  if (S.engine.feel === 'nhl95') return releaseShot95(S, p, kind, power);
   const pk = S.puck, cfg = SHOT[kind], d = attackDir(S, p.team);
   const gx = d * RINK.goalX;
   // aim: stick side picks a corner; AI aims with a little error
@@ -218,6 +276,30 @@ function releaseShot(S, p, kind) {
   pk.shot = { by: p, team: p.team, kind, from: { x: pk.x, z: pk.z }, t: S.t, resolved: {} };
   S.stats[p.team].shots++;
   log(S, 'shot', { team: p.team, kind, speed: cfg.speed, from: [+pk.x.toFixed(2), +pk.z.toFixed(2)] });
+  S.debug.marks.push({ x: pk.x, z: pk.z, kind: 'shot', t: S.t });
+}
+// feel 'nhl95': the user's stick aims (sideways = how far toward a post, toward the net = high, back = low);
+// the AI picks a side and a height. Slap speed comes from the hold. The puck is lofted so that it reaches
+// the goal line at the chosen height, with a small error.
+function releaseShot95(S, p, kind, power) {
+  const SH = FEEL95.shot, pk = S.puck, d = attackDir(S, p.team), gx = d * RINK.goalX, R = S.R;
+  let lat, hi;
+  if (p.aim) { lat = Math.max(-1, Math.min(1, p.aim.z)); const fwd = p.aim.x * d; hi = fwd > 0.35 ? 2 : fwd < -0.35 ? 0 : 1; }
+  else { lat = (R() < 0.5 ? -1 : 1) * (0.3 + R() * 0.7); hi = Math.floor(R() * 3); }
+  if (power == null) power = kind === 'slap' ? 0.4 + R() * 0.6 : 0;
+  const speed = kind === 'slap' ? SH.slapMin + (SH.slapMax - SH.slapMin) * power : SH.wristSpeed;
+  const far = Math.max(1, Math.hypot(gx - pk.x, pk.z) / FEEL95.errNear) * (p.aim ? 1 : FEEL95.aiErr);
+  const tz = lat * SH.aimZ + (R() - 0.5) * 2 * SH.errZ[kind] * far;
+  const ty = Math.max(0.03, SH.heights[hi] + (R() - 0.5) * 2 * SH.errY[kind] * far);
+  const dx = gx - pk.x, dz = tz - pk.z, L = Math.hypot(dx, dz) || 1e-3;
+  // flight time to the goal line, floored: a shot from on or near the line would otherwise ask for an
+  // unbounded lift (ty / T with T -> 0; one went 2 km up). Lift capped at 9 m/s.
+  const T = Math.max(L / speed, 0.15);
+  pk.owner = null; pk.vx = dx / L * speed; pk.vz = dz / L * speed; pk.y = 0; pk.vy = Math.min(9, ty / T + PUCK.gravity * T / 2);
+  pk.lock = 0.12; pk.lastTouch = p; S.touch++; touched(pk, p);
+  pk.shot = { by: p, team: p.team, kind, from: { x: pk.x, z: pk.z }, t: S.t, resolved: {} };
+  S.stats[p.team].shots++;
+  log(S, 'shot', { team: p.team, kind, speed: +speed.toFixed(1), from: [+pk.x.toFixed(2), +pk.z.toFixed(2)], aim: [+tz.toFixed(2), +ty.toFixed(2)] });
   S.debug.marks.push({ x: pk.x, z: pk.z, kind: 'shot', t: S.t });
 }
 function releasePass(S, p) {
@@ -243,7 +325,7 @@ function checkHit(S, p) {
   const closing = Math.max((p.vx - best.vx) * nx + (p.vz - best.vz) * nz, (p.one && p.one.closing) || 0);
   log(S, 'check', { by: p.id, on: best.id, closing: +closing.toFixed(2) });
   const hadPuck = S.puck.owner === best || dist(S.puck, best) < 2.5;
-  if (closing > SKATE.checkMinSpeed) {
+  if (closing > (S.engine.feel === 'nhl95' ? FEEL95.checkMinSpeed : SKATE.checkMinSpeed)) {
     // momentum goes into the hit: the target is knocked along the line of contact
     best.vx = best.vx * 0.3 + nx * closing * 0.8; best.vz = best.vz * 0.3 + nz * closing * 0.8;
     p.vx *= 0.5; p.vz *= 0.5;
@@ -289,7 +371,10 @@ function move(S, p, dt) {
   const sp = Math.hypot(p.vx, p.vz);
   const carrying = S.puck.owner === p;
   const F = S.engine.skating === 'rated' ? skateFactors(p.r) : NO_SKATE;   // M2
-  const top = SKATE.max * F.top * (carrying ? SKATE.carryFactor : 1) * Math.min(1, ml);
+  const f95 = S.engine.feel === 'nhl95', B = FEEL95.burst;
+  if (f95) { p.energy = Math.min(1, p.energy + B.regen * dt); p.burstT = Math.max(0, p.burstT - dt); }
+  const boost = f95 && p.burstT > 0, accel = SKATE.accel * F.accel * (boost ? B.accel : 1);
+  const top = SKATE.max * F.top * (boost ? B.top : 1) * (carrying ? SKATE.carryFactor : 1) * Math.min(1, ml);
   const braking = p.one && p.one.name === 'hBrake';
   const shooting = p.one && (p.one.name === 'hShoot' || p.one.name === 'hSlap');
   let ax = 0, az = 0;
@@ -304,15 +389,15 @@ function move(S, p, dt) {
       // split into along-track and lateral parts with separate limits (edges give lateral grip)
       const ux = p.vx / sp, uz = p.vz / sp;
       let al = dvx * ux + dvz * uz, la = -dvx * uz + dvz * ux;
-      const amax = (al > 0 ? SKATE.accel * F.accel : SKATE.brake * 0.5) * (shooting ? 0.3 : 1) * dt, lmax = SKATE.lateral * F.edges * dt;
+      const amax = (al > 0 ? accel : SKATE.brake * 0.5) * (shooting ? 0.3 : 1) * dt, lmax = SKATE.lateral * F.edges * dt;
       al = Math.max(-amax, Math.min(amax, al)); la = Math.max(-lmax, Math.min(lmax, la));
       ax = al * ux - la * uz; az = al * uz + la * ux;
     } else {
-      const dl = Math.hypot(dvx, dvz), a = SKATE.accel * F.accel * dt;
+      const dl = Math.hypot(dvx, dvz), a = accel * dt;
       if (dl > a) { ax = dvx / dl * a; az = dvz / dl * a; } else { ax = dvx; az = dvz; }
     }
     p.vx += ax; p.vz += az;
-  } else if (sp > 0) { const k = Math.max(0, sp - SKATE.glide * dt) / sp; p.vx *= k; p.vz *= k; }
+  } else if (sp > 0) { const k = Math.max(0, sp - (f95 ? FEEL95.stopDecel : SKATE.glide) * dt) / sp; p.vx *= k; p.vz *= k; }
   p.x += p.vx * dt; p.z += p.vz * dt;
   boards(p, SKATE.bodyR, 0.2, 0.9);
   keepOutOfNets(p);
@@ -385,6 +470,7 @@ function puckStep(S, dt) {
     const k = pk.settle > 0 ? Math.min(1, dt / pk.settle) : 0.6, c = Math.min(el * k, MAXC);
     if (el > 1e-6) { pk.x += ex / el * c; pk.z += ez / el * c; }
     pk.settle = Math.max(0, pk.settle - dt);
+    if (o.bladeMode === 'reach') boards(pk, PUCK.radius, 0, 1);   // the blade is further out: a carried puck stays inside the boards
     pk.y = 0; pk.vx = o.vx; pk.vz = o.vz; pk.vy = 0;
     return;
   }
@@ -392,6 +478,14 @@ function puckStep(S, dt) {
   for (const g of S.skaters) if (g.isG && pk.shot && !pk.shot.resolved[g.id] && g.team !== pk.shot.team) trySave(S, g);
   const bodies = S.skaters.map((p) => (p.isG && pk.shot && pk.shot.resolved[p.id] === 'beat') || p === pk.lastTouch && pk.lock > 0 ? { x: 1e9, z: 1e9, r: 0 } : { x: p.x, z: p.z, vx: p.vx, vz: p.vz, r: p.isG ? GOALIE.body : PUCK.bodyR });
   const ev0 = stepPuck(pk, dt, bodies);
+  if (S.engine.feel === 'nhl95' && pk.inNet <= 0 && !ev0.some((e) => e.startsWith('goal:'))) {
+    // a body pushed a loose puck behind the goal line inside the net without it crossing the mouth: put it
+    // back on the line, where sticks can reach it (otherwise it sits in the net, no goal, out of reach)
+    for (const side of [1, -1]) {
+      const gx = side * RINK.goalX;
+      if ((pk.x - gx) * side > 0 && (pk.x - gx - side * RINK.netDepth) * side < 0 && Math.abs(pk.z) < RINK.mouth) { pk.x = gx - side * 0.08; pk.vx = -side * Math.abs(pk.vx) * 0.3; }
+    }
+  }
   // rules games: touches in this step (a deflection) are recorded before a goal is decided; legacy keeps its order
   const ev = S.rules ? [...ev0.filter((e) => !e.startsWith('goal:')), ...ev0.filter((e) => e.startsWith('goal:'))] : ev0;
   for (const e of ev) {
@@ -408,7 +502,7 @@ function puckStep(S, dt) {
     for (const p of order) {
       if (p.down > 0 || busy(p) || (p.tried === S.touch && S.t - p.tryT < 0.35) || p.isG || p.benched) continue;
       const b = bladeOf(p), reach = PUCK.receiveReach + (pk.pass && pk.pass.to === p ? 0.35 : 0);
-      if (Math.hypot(b.x - pk.x, b.z - pk.z) > reach || pk.y > 0.6) continue;
+      if ((p.bladeMode === 'reach' ? stickSweepDist(p, b, pk) : Math.hypot(b.x - pk.x, b.z - pk.z)) > reach || pk.y > 0.6) continue;
       p.tried = S.touch; p.tryT = S.t;
       const rel = Math.hypot(pk.vx - p.vx, pk.vz - p.vz);
       const intended = pk.pass && pk.pass.to === p;
@@ -420,6 +514,14 @@ function puckStep(S, dt) {
       }
     }
   }
+}
+// blade 'reach': the stick covers the line from just in front of the skates (0.35 m) out to the blade, so a
+// puck between his feet and his blade is reachable (with the blade 1.2 m out, measuring to the blade alone
+// left a dead zone near the body: two skaters stood 0.4 m from a corner puck for 94 s)
+function stickSweepDist(p, b, pk) {
+  const ax = p.x + Math.cos(p.yaw) * 0.35, az = p.z + Math.sin(p.yaw) * 0.35, dx = b.x - ax, dz = b.z - az, L2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((pk.x - ax) * dx + (pk.z - az) * dz) / L2));
+  return Math.hypot(pk.x - (ax + dx * t), pk.z - (az + dz * t));
 }
 function take(S, p) {
   const pk = S.puck, was = pk.pass;
@@ -439,8 +541,16 @@ function trySave(S, g) {
   if (along < 0 || along > sp * 0.05 + 0.6) return;         // only when it's about to reach him
   const lat = Math.abs(-rx * uz + rz * ux);
   const flight = dist(sh.from, g) / sp;                      // reaction time he had
-  const cover = GOALIE.body + GOALIE.reach * Math.min(1, flight / GOALIE.react) - (pk.y > 1.0 ? 0.15 : 0);
-  const saved = lat < cover * (0.7 + S.R() * 0.5);
+  let cover;
+  if (S.engine.feel === 'nhl95') {
+    // pads low, body in the middle, glove and blocker high; a puck over the bar is left alone
+    if (pk.y > RINK.crossbar + 0.1) { sh.resolved[g.id] = 'beat'; return; }
+    // after reacting he moves a pad, glove or blocker at limb m/s, up to that zone's reach: a faster shot gives him less
+    const G9 = FEEL95.goalie, z = pk.y < 0.35 ? G9.low : pk.y < 0.8 ? G9.mid : G9.high;
+    cover = z.body + Math.min(z.reach, Math.max(G9.minReach, (flight - G9.react) * G9.limb));
+  } else cover = GOALIE.body + GOALIE.reach * Math.min(1, flight / GOALIE.react) - (pk.y > 1.0 ? 0.15 : 0);
+  const saved = S.engine.feel === 'nhl95' ? S.R() < 1 / (1 + Math.exp((lat - cover) / FEEL95.goalie.soft)) : lat < cover * (0.7 + S.R() * 0.5);
+  if (S.debugSave) S.debugSave.push({ lat, cover, y: pk.y, flight, saved, fromD: dist(sh.from, { x: attackDir(S, sh.team) * RINK.goalX, z: 0 }), goalieSet: Math.hypot(g.vx, g.vz) });   // calibration scripts only
   sh.resolved[g.id] = saved ? 'save' : 'beat';
   if (!saved) return;
   S.stats[g.team].saves++;

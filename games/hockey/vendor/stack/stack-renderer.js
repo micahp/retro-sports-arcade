@@ -62,7 +62,7 @@ export function bakeAll(voxel, only = null) {
 
 const VERT = /* glsl */ `
 uniform sampler2D uMeta;
-uniform float uV, uG, uFrames;
+uniform float uV, uG, uFrames, uScale;   // uScale: Rink '95 visual sprite scale (1 = true size)
 attribute vec4 iA;   // world x, world z, yaw, frame (-1 hides)
 attribute vec4 iB;   // layer height (in voxels), team, skin, number
 varying vec2 vPx;
@@ -77,9 +77,9 @@ void main() {
   vec2 c = position.xy + 0.5;
   float gx = m0.z, gz = m0.w;
   float li = m1.y + c.x * gx, lj = m1.z + c.y * gz;
-  float lx = (li - uG * 0.5) * uV, lz = (lj - uG * 0.5) * uV;
+  float lx = (li - uG * 0.5) * uV * uScale, lz = (lj - uG * 0.5) * uV * uScale;
   float cy = cos(iA.z), sy = sin(iA.z);
-  vec3 wp = vec3(iA.x + lx * cy - lz * sy, iB.x * uV, iA.y + lx * sy + lz * cy);
+  vec3 wp = vec3(iA.x + lx * cy - lz * sy, iB.x * uV * uScale, iA.y + lx * sy + lz * cy);
   float col = mod(k, m1.x), row = floor(k / m1.x);
   vTile = ivec4(int(m0.x + col * gx + 0.5), int(m0.y + row * gz + 0.5), int(gx + 0.5), int(gz + 0.5));
   vPx = c * vec2(gx, gz);
@@ -178,7 +178,7 @@ export class StackRenderer {
       vertexShader: VERT, fragmentShader: FRAG,
       uniforms: {
         uMeta: { value: metaTex }, uAtlas: { value: atlasTex },
-        uV: { value: bake.voxel }, uG: { value: bake.G }, uFrames: { value: bake.frames.length },
+        uV: { value: bake.voxel }, uG: { value: bake.G }, uFrames: { value: bake.frames.length }, uScale: { value: 1 },
         uPal: { value: pal },
         uSun: { value: new THREE.Vector3(0.45, 0.8, 0.35).normalize() },
         uSunCol: { value: new THREE.Color(1.15, 1.08, 0.98) },

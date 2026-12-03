@@ -9,11 +9,22 @@ The mechanics are in the arcade-hockey genre. The teams (Harbor, Foundry), the a
 - **Phone or desktop:** `dist/rink95.html` is one self-contained file. It needs a `<!doctype html>` wrapper or the artifact viewer. Rebuild it with `npm run build`.
 - **Development:** serve this folder (`python -m http.server`) and open `index.html`.
 
-**Controls:**
-- **With the puck:** PASS, and SHOOT (tap for a wrist shot, hold for a slap shot; the ring shows the charge).
-- **Without the puck:** SWITCH to the skater nearest the puck, and CHECK. Skating into a player at speed is a hit; slow and close is a poke check.
-- **Stopping:** push the stick hard against your direction of travel for a hockey stop.
-- **Keyboard:** WASD, J, K.
+**Controls** (the page runs `PLAY_ENGINE`: `feel: 'nhl95'`, rated skating, spread roster):
+- **With the puck:** PASS (J), and SHOOT (K). SHOOT starts the wind-up on press and shoots on release: a tap is a 26 m/s wrist shot that leaves 0.05 s after release; holding winds up a slap shot whose speed builds from 28 to 38 m/s over 0.8 s (the ring shows the power) and fires by itself at 1.2 s.
+- **Aim:** the stick at release. Sideways picks how far toward a post; toward the net goes high (about 1.0 m at the goal line), neutral is mid (0.55 m), back is low (0.12 m). Letting go of the stick in the same instant as SHOOT keeps the aim it had.
+- **Without the puck:** SWITCH (J) to the skater nearest the puck, and CHECK (K). A hit needs 4.5 m/s of closing speed; slow and close is a poke check.
+- **BURST (L or Shift):** +20% top speed and +80% acceleration for 0.6 s; costs 40% energy, refills at 15%/s (the green ring).
+- **Stopping:** let go of the stick (9 m/s² braking, about 1 s from top speed), or push it hard against your direction for a hockey stop.
+- **Keyboard:** WASD or arrows, J, K, L. With a mouse and keyboard the key names show on the on-screen controls; on a phone they are hidden.
+
+### `engine.feel = 'nhl95'` (config `FEEL95`)
+
+Modelled on NHL 95's input code (wind-up on press, power while held, auto-release; brake on a neutral pad; C-button burst). The default engine (`feel: 'legacy'`) is unchanged: the same event logs and positions as `main` in all 7 configurations checked (regulation, a penalties game, NHL 95 rules, power play, 3-on-3, shootout, rated skating with rules).
+- **Shots** are lofted so they reach the goal line at the aimed height, with an error that grows past 8 m. AI shooters pick a side and a height and have 2.2x the player's error.
+- **Goalie:** reacts after 0.1 s, then moves a pad, glove or blocker at 3.5 m/s up to 0.4 m (at least 0.17 m: he is square to the shooter). Save probability is logistic in how far from him the puck passes, by height zone. A faster shot gives him less time, and a puck over the bar is left alone.
+- **Measured** (`tests/feel95.test.mjs`; a set goalie, 150 shots per case): straight at him 1% goals, wrist to a slot corner 11–16% (low, mid, high), full slap high from the slot 29%, far side from the circle 7–10%, point slap 7%. The legacy engine on the same cases: straight 8%, slot corners 16–21%, slap 13%.
+- **AI vs AI** (`npm run season -- 40 play`, with blade `reach`): save % on goal .907 (legacy engine .901), 7.3 goals and 94 shots per game (legacy 6.2 and 79), hits 13.7, longest dead puck 0.8 s. Share of attempts on goal is still 0.83 (NHL about 0.55). Player shot cases with `reach`: straight 1%, slot corners 12-13%, full slap high 31%, circle 6-10%, point 5%.
+- Fixed along the way (nhl95 feel only): a body could push a loose puck into the net behind the goal line without a goal, where nobody could reach it; and with no glide the AI chaser stopped with its blade short of a loose puck. In 20 games, one stall lasted 163 s.
 
 ## Formats (`src/config.js` `MODES`, `LINEUPS`)
 
@@ -56,7 +67,11 @@ Lineups are built from a skater count per side, so 4 on 4 and 5 on 3 are one con
 - SWITCH picks the skater nearest the puck.
 - Stick up skates; reversing the stick at speed is a hockey stop.
 
-**`tests/poses.test.mjs`:** all 12 actions bake with a full-length stick.
+**`tests/feel95.test.mjs`: the play engine's controls.** Wind-up on press; wrist shot 0.05 s after release; slap power builds with the hold and auto-releases; stick aims side and height (a high shot at 1.03 m under the 1.22 m bar); letting go of the stick stops the skater in under 1 s; BURST speeds up and costs energy; a full game reaches the final.
+
+**`tests/poses.test.mjs`: the drawn stick is a real stick.** The physics stick (`stickOf`, used by `sim.bladeOf`) was never one: its length varied 0.75–1.5 m, the bottom hand was about 0.55 m off it, and the blade stuck out at 90° pointing back at the skater. It is kept unchanged, because the puck contact point and every test and calibration depend on it. What is drawn is built per sprite frame (`poses.heldAt`): a rigid 1.45 m shaft, the blade lying along the shaft and centred on the physics contact point (so a carried puck is on the drawn blade), and both arms solved with two-bone IK (`src/ik.js`, from the parked `wip/hermes-stick-rig`) so the top hand holds the end and the bottom hand holds it lower down. The sprites bake from these held poses. Every frame of every action is checked: constant shaft length, both hands on the shaft (worst gap 0.008 m; the slap shot's top frame and the fall are allowed more), blade along the shaft, blade centre = physics contact. Default-engine games are still identical to `main` (7 of 7 configurations). Still not right: facing straight up the screen, the leaning body hides the blade.
+
+**`engine.blade = 'reach'` (the play engine): the puck sits where NHL 95 puts it.** NHL 95's stick contact is a per-frame hotspot (ROM `HotList` at $137B66, read by `GetHot`, middle95.asm:157). Over its with-puck frames (331-402) it carries the puck about 2.2 m ahead of a player whose collision radius is 8 units (0.74 m); scaled to our 0.39 m skaters that is 1.14 m (0.81-1.55) skating and 1.00 m gliding, centred. Legacy carried it 0.70 m ahead, which also forced a rigid 1.45 m drawn stick nearly upright with the top hand at head height. `reach` moves the contact 0.5 m out and toward the middle while the blade is on the ice (1.20 m ahead, 0.08-0.15 m to the side), fading out as the blade lifts; goalies are not moved. The drawn stick now has the top hand at 1.00-1.05 m (waist) while skating. Knock-on fixes in reach mode only: pickups measure to the stick line from 0.35 m ahead of the skates to the blade (measuring to the blade alone left a dead zone: a 94 s stall in a corner); the AI chaser aims at the same spot relative to the carrier as before (otherwise pokes +45%, hits -29%); the AI judges shots from the puck, not its body (otherwise twice as many shots from behind the goal line); a carried puck is kept inside the boards; the shot lift has a floor on flight time (a shot from the goal line went 2 km up). Paired 40 seeds against the legacy contact on the same engine, before the goalie retune: shots +17 and turnovers +23 per game (players control loose pucks better). The goalie was retuned for it. Figures: `E:\claude-work\stick-svgs\` (outside the repo).
 
 **`npm run season`:** 10 full auto-played games, as a calibration report rather than a pass/fail test.
 
